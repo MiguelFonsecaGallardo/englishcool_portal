@@ -1,5 +1,9 @@
 "use client";
 
+import React, { useState } from "react";
+import pkg from "../../package.json";
+import { ACCESS_REQUESTS_STORAGE_KEY, AccessRequest } from "@/lib/types";
+
 export default function LoginForm({
   configured,
   error,
@@ -7,6 +11,43 @@ export default function LoginForm({
   configured: boolean;
   error?: string;
 }) {
+  const [showRequestForm, setShowRequestForm] = useState(false);
+  const [reqName, setReqName] = useState("");
+  const [reqEmail, setReqEmail] = useState("");
+  const [reqUsername, setReqUsername] = useState("");
+  const [reqLevel, setReqLevel] = useState("B1 Intermediate");
+  const [reqMessage, setReqMessage] = useState("");
+  const [reqSubmitted, setReqSubmitted] = useState(false);
+
+  function handleRequestSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reqName.trim() || !reqEmail.trim() || !reqUsername.trim()) return;
+
+    const newRequest: AccessRequest = {
+      id: `req-${Date.now()}`,
+      name: reqName.trim(),
+      email: reqEmail.trim(),
+      desiredUsername: reqUsername.trim(),
+      level: reqLevel,
+      message: reqMessage.trim() || undefined,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      const existingRaw = localStorage.getItem(ACCESS_REQUESTS_STORAGE_KEY);
+      const existing: AccessRequest[] = existingRaw ? JSON.parse(existingRaw) : [];
+      localStorage.setItem(ACCESS_REQUESTS_STORAGE_KEY, JSON.stringify([newRequest, ...existing]));
+    } catch {
+      // ignore storage errors
+    }
+
+    setReqSubmitted(true);
+    setReqName("");
+    setReqEmail("");
+    setReqUsername("");
+    setReqMessage("");
+  }
   return (
     <main className="mx-auto flex min-h-screen max-w-md items-center px-4 py-10">
       <section className="y2k-card w-full space-y-6 rounded-3xl p-8">
@@ -67,6 +108,116 @@ export default function LoginForm({
             Sign in
           </button>
         </form>
+
+        <div className="border-t border-purple-100 pt-4 text-center">
+          <button
+            type="button"
+            onClick={() => {
+              setShowRequestForm((prev) => !prev);
+              setReqSubmitted(false);
+            }}
+            className="text-sm font-semibold text-purple-700 hover:text-purple-900 hover:underline"
+          >
+            {showRequestForm
+              ? "Back to Sign in"
+              : "Want to book a class or don't have a username?"}
+          </button>
+        </div>
+
+        {showRequestForm && (
+          <div className="space-y-4 rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
+            <div className="space-y-1">
+              <h2 className="text-sm font-bold text-slate-900">
+                Contact & Request a Username
+              </h2>
+              <p className="text-xs text-slate-600">
+                Send your details to the administrator to open your student account and book a class.
+              </p>
+            </div>
+
+            {reqSubmitted ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 space-y-2">
+                <p className="font-semibold">Request sent!</p>
+                <p>
+                  The administrator has been notified and will review your request shortly.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleRequestSubmit} className="space-y-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={reqName}
+                    onChange={(e) => setReqName(e.target.value)}
+                    placeholder="Your full name"
+                    className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-purple-300"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={reqEmail}
+                    onChange={(e) => setReqEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-purple-300"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Desired Username *</label>
+                  <input
+                    type="text"
+                    required
+                    value={reqUsername}
+                    onChange={(e) => setReqUsername(e.target.value)}
+                    placeholder="e.g. abril_english"
+                    className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-purple-300"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">English Level</label>
+                  <select
+                    value={reqLevel}
+                    onChange={(e) => setReqLevel(e.target.value)}
+                    className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="A1 Beginner">A1 Beginner</option>
+                    <option value="A2 Elementary">A2 Elementary</option>
+                    <option value="B1 Intermediate">B1 Intermediate</option>
+                    <option value="B2 Upper-Intermediate">B2 Upper-Intermediate</option>
+                    <option value="C1 Advanced">C1 Advanced</option>
+                    <option value="C2 Proficient">C2 Proficient</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Message / Class Goals
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={reqMessage}
+                    onChange={(e) => setReqMessage(e.target.value)}
+                    placeholder="Tell us what you'd like to practice or when you'd like to book..."
+                    className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-purple-300"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-gradient-to-r from-sky-500 to-purple-500 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95"
+                >
+                  Send Request
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+
+        <div className="pt-2 text-center text-xs text-slate-400">
+          v{pkg.version}
+        </div>
       </section>
     </main>
   );

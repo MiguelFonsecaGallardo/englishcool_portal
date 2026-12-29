@@ -6,6 +6,8 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Plus,
   Sparkles,
   Trash2,
@@ -15,7 +17,13 @@ import {
 } from "lucide-react";
 import { INITIAL_STATE } from "@/lib/seedData";
 import type { AuthenticatedSession } from "@/lib/session";
-import { AcademyState, AvailabilitySlot, ClassReminder } from "@/lib/types";
+import {
+  ACCESS_REQUESTS_STORAGE_KEY,
+  AcademyState,
+  AccessRequest,
+  AvailabilitySlot,
+  ClassReminder,
+} from "@/lib/types";
 
 const STORAGE_KEY = "glowspeak_academy_state_v1";
 
@@ -50,6 +58,18 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   const [profileGoals, setProfileGoals] = useState("");
   const [profileSaved, setProfileSaved] = useState(false);
   const [profileError, setProfileError] = useState("");
+  const [showPersonalInfo, setShowPersonalInfo] = useState(true);
+  const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
+
+  // Teacher student management form
+  const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
+  const [stuName, setStuName] = useState("");
+  const [stuEmail, setStuEmail] = useState("");
+  const [stuLevel, setStuLevel] = useState("B1 Intermediate");
+  const [stuPhone, setStuPhone] = useState("");
+  const [stuTimezone, setStuTimezone] = useState("");
+  const [stuGoals, setStuGoals] = useState("");
+  const [stuError, setStuError] = useState("");
 
   useEffect(() => {
     try {
@@ -88,6 +108,143 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
       // ignore
     }
   }, [state, hydrated, session.role, studentId]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(ACCESS_REQUESTS_STORAGE_KEY);
+      if (raw) {
+        setAccessRequests(JSON.parse(raw) as AccessRequest[]);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const pendingRequests = useMemo(
+    () => accessRequests.filter((r) => r.status === "pending"),
+    [accessRequests]
+  );
+
+  function handleAccessRequest(requestId: string, decision: "accepted" | "rejected") {
+    const target = accessRequests.find((r) => r.id === requestId);
+    const updated = accessRequests.map((r) =>
+      r.id === requestId ? { ...r, status: decision } : r
+    );
+    setAccessRequests(updated);
+    try {
+      localStorage.setItem(ACCESS_REQUESTS_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+
+    if (decision === "accepted" && target) {
+      const newStudentId = `stu-${target.desiredUsername.toLowerCase().replace(/[^a-z0-9_-]/g, "") || Date.now()}`;
+      setState((prev) => {
+        if (prev.students.some((s) => s.id === newStudentId || s.email === target.email)) {
+          return prev;
+        }
+        return {
+          ...prev,
+          students: [
+            ...prev.students,
+            {
+              id: newStudentId,
+              name: target.name,
+              email: target.email,
+              level: target.level,
+              learningGoals: target.message,
+              enrolledCourseIds: prev.courses[0] ? [prev.courses[0].id] : [],
+            },
+          ],
+        };
+      });
+    }
+  }
+
+  function resetStudentForm() {
+    setEditingStudentId(null);
+    setStuName("");
+    setStuEmail("");
+    setStuLevel("B1 Intermediate");
+    setStuPhone("");
+    setStuTimezone("");
+    setStuGoals("");
+    setStuError("");
+  }
+
+  function startEditStudent(stu: AcademyState["students"][number]) {
+    setEditingStudentId(stu.id);
+    setStuName(stu.name);
+    setStuEmail(stu.email);
+    setStuLevel(stu.level);
+    setStuPhone(stu.phone ?? "");
+    setStuTimezone(stu.timezone ?? "");
+    setStuGoals(stu.learningGoals ?? "");
+    setStuError("");
+  }
+
+  function handleSaveStudent(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmedName = stuName.trim();
+    const trimmedEmail = stuEmail.trim();
+    if (!trimmedName || !trimmedEmail) {
+      setStuError("Name and email are required.");
+      return;
+    }
+
+    if (editingStudentId) {
+      setState((prev) => ({
+        ...prev,
+        students: prev.students.map((s) =>
+          s.id === editingStudentId
+            ? {
+                ...s,
+                name: trimmedName,
+                email: trimmedEmail,
+                level: stuLevel.trim() || s.level,
+                phone: stuPhone.trim() || undefined,
+                timezone: stuTimezone.trim() || undefined,
+                learningGoals: stuGoals.trim() || undefined,
+              }
+            : s
+        ),
+      }));
+    } else {
+      const newId = `stu-${Date.now()}`;
+      setState((prev) => ({
+        ...prev,
+        students: [
+          ...prev.students,
+          {
+            id: newId,
+            name: trimmedName,
+            email: trimmedEmail,
+            level: stuLevel.trim() || "B1 Intermediate",
+            phone: stuPhone.trim() || undefined,
+            timezone: stuTimezone.trim() || undefined,
+            learningGoals: stuGoals.trim() || undefined,
+            enrolledCourseIds: prev.courses[0] ? [prev.courses[0].id] : [],
+          },
+        ],
+      }));
+    }
+    resetStudentForm();
+  }
+
+  function handleDeleteStudent(targetId: string) {
+    setState((prev) => ({
+      ...prev,
+      students: prev.students.filter((s) => s.id !== targetId),
+      slots: prev.slots.map((slot) =>
+        slot.bookedByStudentId === targetId
+          ? { ...slot, status: "available", bookedByStudentId: undefined, courseId: undefined }
+          : slot
+      ),
+    }));
+    if (editingStudentId === targetId) {
+      resetStudentForm();
+    }
+  }
 
   const activeStudent = useMemo(
     () => state.students.find((s) => s.id === studentId) ?? state.students[0],
@@ -334,6 +491,69 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
         </div>
       </header>
 
+      {/* Administrator Alert: Pending Access / Class Requests */}
+      {isTeacher && pendingRequests.length > 0 && (
+        <section
+          role="alert"
+          className="y2k-card rounded-3xl border-2 border-amber-300 bg-amber-50/90 p-5 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Bell className="h-5 w-5 text-amber-600" />
+              <h2 className="font-bold text-base text-amber-950">
+                New Student & Class Booking Requests
+              </h2>
+            </div>
+            <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+              {pendingRequests.length} pending
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {pendingRequests.map((req) => (
+              <div
+                key={req.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-white/95 p-3.5"
+              >
+                <div className="space-y-0.5 text-sm">
+                  <div className="font-semibold text-slate-900">
+                    {req.name}{" "}
+                    <span className="text-xs font-medium text-purple-700">
+                      (@{req.desiredUsername})
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    {req.email} · {req.level}
+                  </div>
+                  {req.message && (
+                    <div className="text-xs text-slate-700 pt-0.5">
+                      “{req.message}”
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleAccessRequest(req.id, "accepted")}
+                    className="rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600"
+                  >
+                    Accept
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAccessRequest(req.id, "rejected")}
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Next Class Reminders */}
       <section className="y2k-card rounded-3xl p-5 space-y-3">
         <div className="flex items-center justify-between">
@@ -391,14 +611,33 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
               <User className="h-5 w-5 text-sky-600" />
               <h2 className="font-bold text-base">My Personal Information</h2>
             </div>
-            {profileSaved && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Personal info saved
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {profileSaved && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Personal info saved
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowPersonalInfo((prev) => !prev)}
+                aria-expanded={showPersonalInfo}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/90 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-white hover:text-slate-900"
+              >
+                {showPersonalInfo ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" /> Hide
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5" /> Show
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
-          <form onSubmit={handleSaveProfile} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {showPersonalInfo && (
+            <form onSubmit={handleSaveProfile} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-600">Full Name *</label>
               <input
@@ -489,6 +728,162 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
               </button>
             </div>
           </form>
+          )}
+        </section>
+      )}
+
+      {/* Administrator: Manage Students */}
+      {isTeacher && (
+        <section className="y2k-card rounded-3xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <UserCheck className="h-5 w-5 text-purple-600" />
+              <h2 className="font-bold text-base">Manage Students</h2>
+            </div>
+            <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-semibold text-purple-700">
+              {state.students.length} students
+            </span>
+          </div>
+
+          <form
+            onSubmit={handleSaveStudent}
+            className="grid gap-3 rounded-2xl border border-purple-100 bg-purple-50/50 p-4 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Full Name *</label>
+              <input
+                type="text"
+                required
+                value={stuName}
+                onChange={(e) => setStuName(e.target.value)}
+                placeholder="Student name"
+                className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Email *</label>
+              <input
+                type="email"
+                required
+                value={stuEmail}
+                onChange={(e) => setStuEmail(e.target.value)}
+                placeholder="student@example.com"
+                className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">English Level</label>
+              <select
+                value={stuLevel}
+                onChange={(e) => setStuLevel(e.target.value)}
+                className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="A1 Beginner">A1 Beginner</option>
+                <option value="A2 Elementary">A2 Elementary</option>
+                <option value="B1 Intermediate">B1 Intermediate</option>
+                <option value="B2 Upper-Intermediate">B2 Upper-Intermediate</option>
+                <option value="C1 Advanced">C1 Advanced</option>
+                <option value="C2 Proficient">C2 Proficient</option>
+                <option value="English Student">English Student</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Phone / WhatsApp</label>
+              <input
+                type="tel"
+                value={stuPhone}
+                onChange={(e) => setStuPhone(e.target.value)}
+                placeholder="+34 600 000 000"
+                className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Timezone</label>
+              <input
+                type="text"
+                value={stuTimezone}
+                onChange={(e) => setStuTimezone(e.target.value)}
+                placeholder="Europe/Madrid (CET)"
+                className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-600">Learning Goals</label>
+              <input
+                type="text"
+                value={stuGoals}
+                onChange={(e) => setStuGoals(e.target.value)}
+                placeholder="Speaking fluency, interviews..."
+                className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-1">
+              {stuError ? (
+                <p className="text-xs font-medium text-rose-600">{stuError}</p>
+              ) : (
+                <span className="text-xs text-slate-500">
+                  {editingStudentId ? "Editing existing student" : "Add a new student to the academy"}
+                </span>
+              )}
+              <div className="flex items-center gap-2">
+                {editingStudentId && (
+                  <button
+                    type="button"
+                    onClick={resetStudentForm}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-pink-400 to-purple-500 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {editingStudentId ? "Save Changes" : "Add Student"}
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div className="grid gap-2.5 md:grid-cols-2">
+            {state.students.map((stu) => (
+              <div
+                key={stu.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5"
+              >
+                <div className="space-y-0.5 text-sm">
+                  <div className="font-semibold text-slate-900">
+                    {stu.name}{" "}
+                    <span className="text-xs font-medium text-purple-700">({stu.level})</span>
+                  </div>
+                  <div className="text-xs text-slate-600">{stu.email}</div>
+                  {(stu.phone || stu.timezone) && (
+                    <div className="text-xs text-slate-500">
+                      {[stu.phone, stu.timezone].filter(Boolean).join(" · ")}
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => startEditStudent(stu)}
+                    className="rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1 text-xs font-semibold text-purple-700 hover:bg-purple-100"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteStudent(stu.id)}
+                    aria-label={`Delete ${stu.name}`}
+                    className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 

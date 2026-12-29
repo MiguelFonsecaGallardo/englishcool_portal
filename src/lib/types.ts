@@ -48,6 +48,19 @@ export interface ClassReminder {
   dismissedForStudentIds?: string[];
 }
 
+export interface AccessRequest {
+  id: string;
+  name: string;
+  email: string;
+  desiredUsername: string;
+  level: string;
+  message?: string;
+  status: "pending" | "accepted" | "rejected";
+  createdAt: string;
+}
+
+export const ACCESS_REQUESTS_STORAGE_KEY = "glowspeak_access_requests_v1";
+
 export interface AcademyState {
   role: Role;
   activeStudentId: string;
