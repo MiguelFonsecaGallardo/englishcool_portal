@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return NextResponse.redirect(new URL("/?error=invalid", request.url), { status: 303 });
   }
 
-  const session = authenticateCredentials(username, password);
+  const session = await authenticateCredentials(username, password);
   if (!session) {
     return NextResponse.redirect(new URL("/?error=invalid", request.url), { status: 303 });
   }

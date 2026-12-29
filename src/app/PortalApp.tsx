@@ -8,9 +8,12 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
+  Mail,
   Plus,
   Sparkles,
   Trash2,
+  Upload,
   User,
   UserCheck,
   Video,
@@ -70,6 +73,8 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   const [stuTimezone, setStuTimezone] = useState("");
   const [stuGoals, setStuGoals] = useState("");
   const [stuError, setStuError] = useState("");
+  const [inviteStatus, setInviteStatus] = useState<{ url: string; email: string } | null>(null);
+  const [backupStatus, setBackupStatus] = useState<string>("");
 
   useEffect(() => {
     try {
@@ -244,6 +249,139 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
     if (editingStudentId === targetId) {
       resetStudentForm();
     }
+  }
+
+  async function handleSendInvite(stu: AcademyState["students"][number]) {
+    try {
+      const res = await fetch("/api/auth/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: stu.name,
+          email: stu.email,
+          studentId: stu.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStuError(data.error || "Could not create invitation.");
+        return;
+      }
+      setInviteStatus({ url: data.inviteUrl, email: stu.email });
+      window.location.href = data.mailtoUrl;
+    } catch {
+      setStuError("Network error while creating invitation.");
+    }
+  }
+
+  function escapeCsvCell(value: string) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+
+  function parseCsvRows(text: string): string[][] {
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let cell = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"' && text[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          cell += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(cell);
+        cell = "";
+      } else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(cell);
+        if (row.some((c) => c.length > 0)) rows.push(row);
+        row = [];
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+    if (cell.length > 0 || row.length > 0) {
+      row.push(cell);
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  function exportBackupCsv() {
+    const lines = ["section,id,payload"];
+    const sections: Array<[string, Array<{ id: string }>]> = [
+      ["students", state.students],
+      ["courses", state.courses],
+      ["lessons", state.lessons],
+      ["slots", state.slots],
+      ["reminders", state.reminders],
+    ];
+    for (const [section, items] of sections) {
+      for (const item of items) {
+        lines.push(
+          [escapeCsvCell(section), escapeCsvCell(item.id), escapeCsvCell(JSON.stringify(item))].join(",")
+        );
+      }
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `glowspeak-backup-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupStatus("CSV backup exported.");
+  }
+
+  function importBackupCsv(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const rows = parseCsvRows(String(reader.result ?? ""));
+        const nextStudents: AcademyState["students"] = [];
+        const nextCourses: AcademyState["courses"] = [];
+        const nextLessons: AcademyState["lessons"] = [];
+        const nextSlots: AcademyState["slots"] = [];
+        const nextReminders: AcademyState["reminders"] = [];
+
+        for (let i = 1; i < rows.length; i++) {
+          const [section, , payload] = rows[i];
+          if (!section || !payload) continue;
+          const parsed = JSON.parse(payload);
+          if (section === "students") nextStudents.push(parsed);
+          else if (section === "courses") nextCourses.push(parsed);
+          else if (section === "lessons") nextLessons.push(parsed);
+          else if (section === "slots") nextSlots.push(parsed);
+          else if (section === "reminders") nextReminders.push(parsed);
+        }
+
+        setState((prev) => ({
+          ...prev,
+          students: nextStudents.length ? nextStudents : prev.students,
+          courses: nextCourses.length ? nextCourses : prev.courses,
+          lessons: nextLessons.length ? nextLessons : prev.lessons,
+          slots: nextSlots.length ? nextSlots : prev.slots,
+          reminders: nextReminders.length ? nextReminders : prev.reminders,
+        }));
+        setBackupStatus("CSV backup imported successfully.");
+      } catch {
+        setBackupStatus("Invalid CSV backup file.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
   }
 
   const activeStudent = useMemo(
@@ -867,6 +1005,14 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={() => handleSendInvite(stu)}
+                    title="Send invitation email"
+                    className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                  >
+                    <Mail className="h-3.5 w-3.5" /> Invite
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => startEditStudent(stu)}
                     className="rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1 text-xs font-semibold text-purple-700 hover:bg-purple-100"
                   >
@@ -883,6 +1029,41 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
                 </div>
               </div>
             ))}
+          </div>
+
+          {inviteStatus && (
+            <div className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+              Invitation created for <span className="font-semibold">{inviteStatus.email}</span>. Link:{" "}
+              <a href={inviteStatus.url} className="underline break-all font-medium">
+                {inviteStatus.url}
+              </a>
+            </div>
+          )}
+
+          {/* CSV Backup & Restore */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-purple-100 pt-4">
+            <div className="text-xs text-slate-600">
+              <span className="font-semibold text-slate-800">Data Backup (CSV):</span>{" "}
+              {backupStatus || "Export or import all academy data."}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={exportBackupCsv}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-50"
+              >
+                <Download className="h-3.5 w-3.5" /> Export CSV
+              </button>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-50">
+                <Upload className="h-3.5 w-3.5" /> Import CSV
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={importBackupCsv}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
         </section>
       )}

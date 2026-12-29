@@ -1,0 +1,124 @@
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+
+export interface StoredUser {
+  username: string;
+  email: string;
+  name: string;
+  studentId?: string;
+  inviteToken?: string;
+  passwordHash?: string;
+  createdAt: string;
+}
+
+const PRIMARY_STORE_PATH = path.join(process.cwd(), ".data", "users.json");
+const FALLBACK_STORE_PATH = "/tmp/glowspeak-users.json";
+
+async function readStore(): Promise<StoredUser[]> {
+  for (const filePath of [PRIMARY_STORE_PATH, FALLBACK_STORE_PATH]) {
+    try {
+      const raw = await fs.readFile(filePath, "utf8");
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed as StoredUser[];
+    } catch {
+      // try next path
+    }
+  }
+  return [];
+}
+
+async function writeStore(users: StoredUser[]): Promise<void> {
+  const payload = JSON.stringify(users, null, 2);
+  try {
+    await fs.mkdir(path.dirname(PRIMARY_STORE_PATH), { recursive: true });
+    await fs.writeFile(PRIMARY_STORE_PATH, payload, "utf8");
+    return;
+  } catch {
+    // fallback to /tmp on read-only filesystems (e.g. serverless)
+  }
+  await fs.writeFile(FALLBACK_STORE_PATH, payload, "utf8");
+}
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const derived = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const [salt, keyHex] = storedHash.split(":");
+  if (!salt || !keyHex) return false;
+  const keyBuf = Buffer.from(keyHex, "hex");
+  const derivedBuf = scryptSync(password, salt, 64);
+  if (keyBuf.length !== derivedBuf.length) return false;
+  return timingSafeEqual(keyBuf, derivedBuf);
+}
+
+export async function createOrRefreshInvite(input: {
+  username: string;
+  email: string;
+  name: string;
+  studentId?: string;
+}): Promise<StoredUser> {
+  const users = await readStore();
+  const normalizedUsername = input.username.trim().toLowerCase();
+  const inviteToken = randomBytes(24).toString("hex");
+  const existingIndex = users.findIndex((u) => u.username === normalizedUsername);
+
+  const record: StoredUser = {
+    username: normalizedUsername,
+    email: input.email.trim(),
+    name: input.name.trim(),
+    studentId: input.studentId,
+    inviteToken,
+    passwordHash: existingIndex >= 0 ? users[existingIndex].passwordHash : undefined,
+    createdAt: existingIndex >= 0 ? users[existingIndex].createdAt : new Date().toISOString(),
+  };
+
+  if (existingIndex >= 0) {
+    users[existingIndex] = record;
+  } else {
+    users.push(record);
+  }
+
+  await writeStore(users);
+  return record;
+}
+
+export async function findUserByInviteToken(token: string): Promise<StoredUser | null> {
+  if (!token) return null;
+  const users = await readStore();
+  return users.find((u) => u.inviteToken === token) ?? null;
+}
+
+export async function setUserPasswordByToken(
+  token: string,
+  password: string
+): Promise<StoredUser | null> {
+  if (!token || password.length < 8) return null;
+  const users = await readStore();
+  const idx = users.findIndex((u) => u.inviteToken === token);
+  if (idx < 0) return null;
+
+  users[idx] = {
+    ...users[idx],
+    passwordHash: hashPassword(password),
+    inviteToken: undefined,
+  };
+  await writeStore(users);
+  return users[idx];
+}
+
+export async function authenticateStoredUser(
+  username: string,
+  password: string
+): Promise<StoredUser | null> {
+  const normalized = username.trim().toLowerCase();
+  if (!normalized || normalized === "admin" || normalized === "abril") return null;
+  const users = await readStore();
+  const user = users.find((u) => u.username === normalized);
+  if (!user || !user.passwordHash) return null;
+  if (!verifyPassword(password, user.passwordHash)) return null;
+  return user;
+}

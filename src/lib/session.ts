@@ -1,12 +1,13 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { Role } from "./types";
+import { authenticateStoredUser } from "./userStore";
 
 const SESSION_COOKIE = "glowspeak_session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 8;
 
 export interface AuthenticatedSession {
-  username: "admin" | "abril";
+  username: string;
   role: Role;
   expiresAt: number;
 }
@@ -31,20 +32,30 @@ function safeEqual(left: string, right: string) {
   return timingSafeEqual(leftHash, rightHash);
 }
 
-export function authenticateCredentials(username: string, password: string) {
+export async function authenticateCredentials(username: string, password: string) {
   const adminPassword = process.env.ADMIN_PASSWORD;
   const studentPassword = process.env.STUDENT_PASSWORD;
   if (!adminPassword || !studentPassword || !isAuthConfigured()) return null;
 
   const isAdmin = username === "admin";
-  const isStudent = username === "abril";
-  const expectedPassword = isAdmin ? adminPassword : isStudent ? studentPassword : "invalid-username";
+  const isAbril = username === "abril";
 
-  if (!safeEqual(password, expectedPassword) || (!isAdmin && !isStudent)) return null;
+  if (isAdmin || isAbril) {
+    const expectedPassword = isAdmin ? adminPassword : studentPassword;
+    if (!safeEqual(password, expectedPassword)) return null;
+    return {
+      username: isAdmin ? "admin" : "abril",
+      role: isAdmin ? "teacher" : "student",
+      expiresAt: Date.now() + SESSION_DURATION_SECONDS * 1000,
+    } satisfies AuthenticatedSession;
+  }
+
+  const storedUser = await authenticateStoredUser(username, password);
+  if (!storedUser) return null;
 
   return {
-    username: isAdmin ? "admin" : "abril",
-    role: isAdmin ? "teacher" : "student",
+    username: storedUser.username,
+    role: "student",
     expiresAt: Date.now() + SESSION_DURATION_SECONDS * 1000,
   } satisfies AuthenticatedSession;
 }
@@ -77,7 +88,7 @@ export async function getCurrentSession(): Promise<AuthenticatedSession | null> 
     const session = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as AuthenticatedSession;
     const validIdentity =
       (session.username === "admin" && session.role === "teacher") ||
-      (session.username === "abril" && session.role === "student");
+      (Boolean(session.username) && session.role === "student");
 
     if (!validIdentity || !Number.isFinite(session.expiresAt) || session.expiresAt <= Date.now()) {
       return null;
