@@ -113,17 +113,23 @@ export async function setUserPasswordByToken(
   return users[idx];
 }
 
-export async function authenticateStoredUser(
+export type StoredAuthResult =
+  | { ok: true; user: StoredUser }
+  | { ok: false; reason: "user_not_found" | "no_password" | "wrong_password" };
+
+export async function authenticateStoredUserDetailed(
   username: string,
   password: string
-): Promise<StoredUser | null> {
+): Promise<StoredAuthResult> {
   const normalized = username.trim().toLowerCase();
-  if (!normalized || normalized === "admin" || normalized === "abril") return null;
+  if (!normalized || normalized === "admin" || normalized === "abril") {
+    return { ok: false, reason: "user_not_found" };
+  }
   const users = await readStore();
   const idx = users.findIndex((u) => u.username === normalized);
-  if (idx < 0) return null;
+  if (idx < 0) return { ok: false, reason: "user_not_found" };
   const user = users[idx];
-  if (!user.passwordHash) return null;
+  if (!user.passwordHash) return { ok: false, reason: "no_password" };
 
   if (!verifyPassword(password, user.passwordHash)) {
     users[idx] = {
@@ -132,7 +138,7 @@ export async function authenticateStoredUser(
       failedLoginCount: (user.failedLoginCount ?? 0) + 1,
     };
     await writeStore(users);
-    return null;
+    return { ok: false, reason: "wrong_password" };
   }
 
   users[idx] = {
@@ -140,7 +146,15 @@ export async function authenticateStoredUser(
     lastLoginAt: new Date().toISOString(),
   };
   await writeStore(users);
-  return users[idx];
+  return { ok: true, user: users[idx] };
+}
+
+export async function authenticateStoredUser(
+  username: string,
+  password: string
+): Promise<StoredUser | null> {
+  const result = await authenticateStoredUserDetailed(username, password);
+  return result.ok ? result.user : null;
 }
 
 export async function listStoredUsers() {

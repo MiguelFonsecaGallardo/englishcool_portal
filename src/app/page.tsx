@@ -19,7 +19,17 @@ export default async function HomePage({
     return (
       <LoginForm
         configured={configured}
-        error={params.error === "invalid" ? "Invalid username or password." : undefined}
+        error={
+          params.error === "user_not_found"
+            ? "User not found in the database. Please check your username or request an account below."
+            : params.error === "no_password"
+              ? "User exists in the database, but no password has been set yet."
+              : params.error === "wrong_password"
+                ? "User exists in the database, but the password is incorrect."
+                : params.error === "invalid"
+                  ? "Invalid username or password."
+                  : undefined
+        }
       />
     );
   }

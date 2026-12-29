@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   AuthenticatedSession,
-  authenticateCredentials,
+  authenticateCredentialsDetailed,
   createSessionToken,
   isAuthConfigured,
   sessionCookieName,
@@ -34,10 +34,14 @@ export async function POST(request: Request) {
     return NextResponse.redirect(new URL("/?error=invalid", request.url), { status: 303 });
   }
 
-  const session: AuthenticatedSession | null = await authenticateCredentials(username, password);
-  if (!session) {
-    return NextResponse.redirect(new URL("/?error=invalid", request.url), { status: 303 });
+  const authResult = await authenticateCredentialsDetailed(username, password);
+  if (!authResult.ok) {
+    return NextResponse.redirect(new URL(`/?error=${authResult.reason}`, request.url), {
+      status: 303,
+    });
   }
+
+  const session: AuthenticatedSession = authResult.session;
 
   if (session.role === "student" && loginMode === "kids") {
     session.portalMode = "kids";

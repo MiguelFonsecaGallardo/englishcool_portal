@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { Role } from "./types";
-import { authenticateStoredUser } from "./userStore";
+import { authenticateStoredUserDetailed } from "./userStore";
 
 const SESSION_COOKIE = "glowspeak_session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 8;
@@ -33,32 +33,54 @@ function safeEqual(left: string, right: string) {
   return timingSafeEqual(leftHash, rightHash);
 }
 
-export async function authenticateCredentials(username: string, password: string) {
+export type AuthCredentialsResult =
+  | { ok: true; session: AuthenticatedSession }
+  | { ok: false; reason: "user_not_found" | "no_password" | "wrong_password" };
+
+export async function authenticateCredentialsDetailed(
+  username: string,
+  password: string
+): Promise<AuthCredentialsResult> {
   const adminPassword = process.env.ADMIN_PASSWORD;
   const studentPassword = process.env.STUDENT_PASSWORD;
-  if (!adminPassword || !studentPassword || !isAuthConfigured()) return null;
+  if (!adminPassword || !studentPassword || !isAuthConfigured()) {
+    return { ok: false, reason: "user_not_found" };
+  }
 
   const isAdmin = username === "admin";
   const isAbril = username === "abril";
 
   if (isAdmin || isAbril) {
     const expectedPassword = isAdmin ? adminPassword : studentPassword;
-    if (!safeEqual(password, expectedPassword)) return null;
+    if (!safeEqual(password, expectedPassword)) {
+      return { ok: false, reason: "wrong_password" };
+    }
     return {
-      username: isAdmin ? "admin" : "abril",
-      role: isAdmin ? "teacher" : "student",
-      expiresAt: Date.now() + SESSION_DURATION_SECONDS * 1000,
-    } satisfies AuthenticatedSession;
+      ok: true,
+      session: {
+        username: isAdmin ? "admin" : "abril",
+        role: isAdmin ? "teacher" : "student",
+        expiresAt: Date.now() + SESSION_DURATION_SECONDS * 1000,
+      },
+    };
   }
 
-  const storedUser = await authenticateStoredUser(username, password);
-  if (!storedUser) return null;
+  const storedResult = await authenticateStoredUserDetailed(username, password);
+  if (!storedResult.ok) return storedResult;
 
   return {
-    username: storedUser.username,
-    role: "student",
-    expiresAt: Date.now() + SESSION_DURATION_SECONDS * 1000,
-  } satisfies AuthenticatedSession;
+    ok: true,
+    session: {
+      username: storedResult.user.username,
+      role: "student",
+      expiresAt: Date.now() + SESSION_DURATION_SECONDS * 1000,
+    },
+  };
+}
+
+export async function authenticateCredentials(username: string, password: string) {
+  const result = await authenticateCredentialsDetailed(username, password);
+  return result.ok ? result.session : null;
 }
 
 export function createSessionToken(session: AuthenticatedSession) {
