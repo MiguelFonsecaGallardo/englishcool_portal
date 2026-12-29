@@ -18,35 +18,38 @@ export default function LoginForm({
   const [reqLevel, setReqLevel] = useState("B1 Intermediate");
   const [reqMessage, setReqMessage] = useState("");
   const [reqSubmitted, setReqSubmitted] = useState(false);
+  const [reqError, setReqError] = useState("");
 
-  function handleRequestSubmit(e: React.FormEvent) {
+  async function handleRequestSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!reqName.trim() || !reqEmail.trim() || !reqUsername.trim()) return;
-
-    const newRequest: AccessRequest = {
-      id: `req-${Date.now()}`,
-      name: reqName.trim(),
-      email: reqEmail.trim(),
-      desiredUsername: reqUsername.trim(),
-      level: reqLevel,
-      message: reqMessage.trim() || undefined,
-      status: "pending",
-      createdAt: new Date().toISOString(),
-    };
+    setReqError("");
 
     try {
-      const existingRaw = localStorage.getItem(ACCESS_REQUESTS_STORAGE_KEY);
-      const existing: AccessRequest[] = existingRaw ? JSON.parse(existingRaw) : [];
-      localStorage.setItem(ACCESS_REQUESTS_STORAGE_KEY, JSON.stringify([newRequest, ...existing]));
+      const res = await fetch("/api/auth/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: reqName.trim(),
+          email: reqEmail.trim(),
+          desiredUsername: reqUsername.trim(),
+          level: reqLevel,
+          message: reqMessage.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setReqError(data.error || "Could not send request.");
+        return;
+      }
+      setReqSubmitted(true);
+      setReqName("");
+      setReqEmail("");
+      setReqUsername("");
+      setReqMessage("");
     } catch {
-      // ignore storage errors
+      setReqError("Network error while sending request.");
     }
-
-    setReqSubmitted(true);
-    setReqName("");
-    setReqEmail("");
-    setReqUsername("");
-    setReqMessage("");
   }
   return (
     <main className="mx-auto flex min-h-screen max-w-md items-center px-4 py-10">
@@ -144,6 +147,11 @@ export default function LoginForm({
               </div>
             ) : (
               <form onSubmit={handleRequestSubmit} className="space-y-3">
+                {reqError && (
+                  <p className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
+                    {reqError}
+                  </p>
+                )}
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">Full Name *</label>
                   <input

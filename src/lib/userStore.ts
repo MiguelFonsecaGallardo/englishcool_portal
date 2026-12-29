@@ -122,3 +122,92 @@ export async function authenticateStoredUser(
   if (!verifyPassword(password, user.passwordHash)) return null;
   return user;
 }
+
+export interface ServerAccessRequest {
+  id: string;
+  name: string;
+  email: string;
+  desiredUsername: string;
+  level: string;
+  message?: string;
+  status: "pending" | "accepted" | "rejected";
+  createdAt: string;
+}
+
+const PRIMARY_REQUESTS_PATH = path.join(process.cwd(), ".data", "requests.json");
+const FALLBACK_REQUESTS_PATH = "/tmp/glowspeak-requests.json";
+
+async function readRequests(): Promise<ServerAccessRequest[]> {
+  for (const filePath of [PRIMARY_REQUESTS_PATH, FALLBACK_REQUESTS_PATH]) {
+    try {
+      const raw = await fs.readFile(filePath, "utf8");
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed as ServerAccessRequest[];
+    } catch {
+      // try next path
+    }
+  }
+  return [];
+}
+
+async function writeRequests(requests: ServerAccessRequest[]): Promise<void> {
+  const payload = JSON.stringify(requests, null, 2);
+  try {
+    await fs.mkdir(path.dirname(PRIMARY_REQUESTS_PATH), { recursive: true });
+    await fs.writeFile(PRIMARY_REQUESTS_PATH, payload, "utf8");
+    return;
+  } catch {
+    // fallback to /tmp on read-only filesystems
+  }
+  await fs.writeFile(FALLBACK_REQUESTS_PATH, payload, "utf8");
+}
+
+export async function createServerAccessRequest(input: {
+  name: string;
+  email: string;
+  desiredUsername: string;
+  level: string;
+  message?: string;
+}): Promise<ServerAccessRequest> {
+  const requests = await readRequests();
+  const record: ServerAccessRequest = {
+    id: `req-${Date.now()}`,
+    name: input.name.trim(),
+    email: input.email.trim(),
+    desiredUsername: input.desiredUsername.trim().toLowerCase(),
+    level: input.level.trim() || "B1 Intermediate",
+    message: input.message?.trim() || undefined,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  };
+  await writeRequests([record, ...requests]);
+  return record;
+}
+
+export async function listServerAccessRequests(): Promise<ServerAccessRequest[]> {
+  return readRequests();
+}
+
+export async function decideServerAccessRequest(
+  id: string,
+  decision: "accepted" | "rejected"
+): Promise<{ request: ServerAccessRequest; invitedUser?: StoredUser } | null> {
+  const requests = await readRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx < 0) return null;
+
+  const updated: ServerAccessRequest = { ...requests[idx], status: decision };
+  requests[idx] = updated;
+  await writeRequests(requests);
+
+  if (decision === "accepted") {
+    const invitedUser = await createOrRefreshInvite({
+      username: updated.desiredUsername,
+      email: updated.email,
+      name: updated.name,
+    });
+    return { request: updated, invitedUser };
+  }
+
+  return { request: updated };
+}

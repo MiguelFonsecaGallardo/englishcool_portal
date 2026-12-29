@@ -1,0 +1,102 @@
+import { NextResponse } from "next/server";
+import { getCurrentSession } from "@/lib/session";
+import {
+  createServerAccessRequest,
+  decideServerAccessRequest,
+  listServerAccessRequests,
+} from "@/lib/userStore";
+
+export const runtime = "nodejs";
+
+export async function GET() {
+  const session = await getCurrentSession();
+  if (!session || session.role !== "teacher") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const requests = await listServerAccessRequests();
+  return NextResponse.json({ requests });
+}
+
+export async function POST(request: Request) {
+  let body: {
+    name?: string;
+    email?: string;
+    desiredUsername?: string;
+    level?: string;
+    message?: string;
+  };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const name = body.name?.trim();
+  const email = body.email?.trim();
+  const desiredUsername = body.desiredUsername?.trim().toLowerCase();
+
+  if (!name || !email || !desiredUsername) {
+    return NextResponse.json(
+      { error: "Name, email, and desired username are required." },
+      { status: 400 }
+    );
+  }
+
+  if (desiredUsername === "admin" || desiredUsername === "abril") {
+    return NextResponse.json(
+      { error: "That username is reserved. Please choose another one." },
+      { status: 400 }
+    );
+  }
+
+  const created = await createServerAccessRequest({
+    name,
+    email,
+    desiredUsername,
+    level: body.level?.trim() || "B1 Intermediate",
+    message: body.message,
+  });
+
+  return NextResponse.json({ request: created }, { status: 201 });
+}
+
+export async function PATCH(request: Request) {
+  const session = await getCurrentSession();
+  if (!session || session.role !== "teacher") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: { id?: string; decision?: "accepted" | "rejected" };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  if (!body.id || (body.decision !== "accepted" && body.decision !== "rejected")) {
+    return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+  }
+
+  const result = await decideServerAccessRequest(body.id, body.decision);
+  if (!result) {
+    return NextResponse.json({ error: "Request not found" }, { status: 404 });
+  }
+
+  if (result.invitedUser?.inviteToken) {
+    const origin = new URL(request.url).origin;
+    const inviteUrl = `${origin}/invite?token=${result.invitedUser.inviteToken}`;
+    const subject = encodeURIComponent("GlowSpeak English Academy - Account Approved");
+    const mailBody = encodeURIComponent(
+      `Hi ${result.invitedUser.name},\n\nYour GlowSpeak English Academy account has been approved!\n\nYour username: ${result.invitedUser.username}\nSet your password (minimum 8 characters) here:\n${inviteUrl}\n\nSee you in class!`
+    );
+    const mailtoUrl = `mailto:${encodeURIComponent(result.invitedUser.email)}?subject=${subject}&body=${mailBody}`;
+
+    return NextResponse.json({
+      request: result.request,
+      inviteUrl,
+      mailtoUrl,
+    });
+  }
+
+  return NextResponse.json({ request: result.request });
+}

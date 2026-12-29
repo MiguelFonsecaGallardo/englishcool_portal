@@ -115,54 +115,66 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   }, [state, hydrated, session.role, studentId]);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(ACCESS_REQUESTS_STORAGE_KEY);
-      if (raw) {
-        setAccessRequests(JSON.parse(raw) as AccessRequest[]);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+    if (!isTeacher) return;
+    fetch("/api/auth/requests")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.requests) {
+          setAccessRequests(data.requests as AccessRequest[]);
+        }
+      })
+      .catch(() => {
+        // ignore network errors
+      });
+  }, [isTeacher]);
 
   const pendingRequests = useMemo(
     () => accessRequests.filter((r) => r.status === "pending"),
     [accessRequests]
   );
 
-  function handleAccessRequest(requestId: string, decision: "accepted" | "rejected") {
+  async function handleAccessRequest(requestId: string, decision: "accepted" | "rejected") {
     const target = accessRequests.find((r) => r.id === requestId);
-    const updated = accessRequests.map((r) =>
-      r.id === requestId ? { ...r, status: decision } : r
-    );
-    setAccessRequests(updated);
     try {
-      localStorage.setItem(ACCESS_REQUESTS_STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-
-    if (decision === "accepted" && target) {
-      const newStudentId = `stu-${target.desiredUsername.toLowerCase().replace(/[^a-z0-9_-]/g, "") || Date.now()}`;
-      setState((prev) => {
-        if (prev.students.some((s) => s.id === newStudentId || s.email === target.email)) {
-          return prev;
-        }
-        return {
-          ...prev,
-          students: [
-            ...prev.students,
-            {
-              id: newStudentId,
-              name: target.name,
-              email: target.email,
-              level: target.level,
-              learningGoals: target.message,
-              enrolledCourseIds: prev.courses[0] ? [prev.courses[0].id] : [],
-            },
-          ],
-        };
+      const res = await fetch("/api/auth/requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: requestId, decision }),
       });
+      const data = await res.json();
+      if (!res.ok) return;
+
+      setAccessRequests((prev) =>
+        prev.map((r) => (r.id === requestId ? { ...r, status: decision } : r))
+      );
+
+      if (decision === "accepted" && target) {
+        const newStudentId = `stu-${target.desiredUsername.toLowerCase().replace(/[^a-z0-9_-]/g, "") || Date.now()}`;
+        setState((prev) => {
+          if (prev.students.some((s) => s.id === newStudentId || s.email === target.email)) {
+            return prev;
+          }
+          return {
+            ...prev,
+            students: [
+              ...prev.students,
+              {
+                id: newStudentId,
+                name: target.name,
+                email: target.email,
+                level: target.level,
+                learningGoals: target.message,
+                enrolledCourseIds: prev.courses[0] ? [prev.courses[0].id] : [],
+              },
+            ],
+          };
+        });
+        if (data.inviteUrl) {
+          setInviteStatus({ url: data.inviteUrl, email: target.email });
+        }
+      }
+    } catch {
+      // ignore network errors
     }
   }
 
