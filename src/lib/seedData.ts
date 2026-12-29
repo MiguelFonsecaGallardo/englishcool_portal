@@ -18,6 +18,13 @@ export const INITIAL_STATE: AcademyState = {
       level: "B1 Intermediate",
       enrolledCourseIds: ["crs-conv", "crs-travel"],
     },
+    {
+      id: "stu-abril",
+      name: "Abril",
+      email: "abril@example.com",
+      level: "English Student",
+      enrolledCourseIds: ["crs-conv"],
+    },
   ],
   courses: [
     {
