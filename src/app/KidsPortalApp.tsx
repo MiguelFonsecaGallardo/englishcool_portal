@@ -23,12 +23,12 @@ const STORAGE_KEY = "glowspeak_academy_state_v1";
 const KIDS_VIDEOS = [
   {
     id: "vid-1",
-    title: "Phonics & Alphabet Party",
+    title: "Gracie's Corner: Phonics Song",
     duration: "3 min",
     emoji: "🔤",
     color: "from-amber-200 to-orange-200 border-amber-300",
-    description: "Sing along with fun letter sounds and silly words!",
-    url: "https://www.youtube.com/results?search_query=english+phonics+song+for+kids",
+    description: "Sing along with Gracie's Corner phonics and letter sounds!",
+    url: "https://www.youtube.com/results?search_query=gracie%27s+corner+phonics+song",
   },
   {
     id: "vid-2",
