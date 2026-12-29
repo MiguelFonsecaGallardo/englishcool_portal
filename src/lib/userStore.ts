@@ -9,6 +9,9 @@ export interface StoredUser {
   studentId?: string;
   inviteToken?: string;
   passwordHash?: string;
+  lastLoginAt?: string;
+  lastFailedLoginAt?: string;
+  failedLoginCount?: number;
   createdAt: string;
 }
 
@@ -117,10 +120,41 @@ export async function authenticateStoredUser(
   const normalized = username.trim().toLowerCase();
   if (!normalized || normalized === "admin" || normalized === "abril") return null;
   const users = await readStore();
-  const user = users.find((u) => u.username === normalized);
-  if (!user || !user.passwordHash) return null;
-  if (!verifyPassword(password, user.passwordHash)) return null;
-  return user;
+  const idx = users.findIndex((u) => u.username === normalized);
+  if (idx < 0) return null;
+  const user = users[idx];
+  if (!user.passwordHash) return null;
+
+  if (!verifyPassword(password, user.passwordHash)) {
+    users[idx] = {
+      ...user,
+      lastFailedLoginAt: new Date().toISOString(),
+      failedLoginCount: (user.failedLoginCount ?? 0) + 1,
+    };
+    await writeStore(users);
+    return null;
+  }
+
+  users[idx] = {
+    ...user,
+    lastLoginAt: new Date().toISOString(),
+  };
+  await writeStore(users);
+  return users[idx];
+}
+
+export async function listStoredUsers() {
+  const users = await readStore();
+  return users.map((u) => ({
+    username: u.username,
+    email: u.email,
+    name: u.name,
+    hasPassword: Boolean(u.passwordHash),
+    lastLoginAt: u.lastLoginAt,
+    lastFailedLoginAt: u.lastFailedLoginAt,
+    failedLoginCount: u.failedLoginCount ?? 0,
+    createdAt: u.createdAt,
+  }));
 }
 
 export interface ServerAccessRequest {

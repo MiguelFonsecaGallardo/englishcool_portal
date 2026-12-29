@@ -80,6 +80,17 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   const [stuError, setStuError] = useState("");
   const [inviteStatus, setInviteStatus] = useState<{ url: string; email: string } | null>(null);
   const [backupStatus, setBackupStatus] = useState<string>("");
+  const [storedUsers, setStoredUsers] = useState<
+    Array<{
+      username: string;
+      email: string;
+      name: string;
+      hasPassword: boolean;
+      lastLoginAt?: string;
+      lastFailedLoginAt?: string;
+      failedLoginCount: number;
+    }>
+  >([]);
 
   useEffect(() => {
     try {
@@ -126,6 +137,16 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
       .then((data) => {
         if (data?.requests) {
           setAccessRequests(data.requests as AccessRequest[]);
+        }
+      })
+      .catch(() => {
+        // ignore network errors
+      });
+    fetch("/api/auth/users")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.users) {
+          setStoredUsers(data.users);
         }
       })
       .catch(() => {
@@ -583,11 +604,6 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
     }));
   };
 
-  const resetDemoData = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setState(INITIAL_STATE);
-  };
-
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 space-y-6">
       {/* Top Bar */}
@@ -627,14 +643,6 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
           <span className="rounded-full border border-purple-100 bg-white/90 px-3 py-1.5 text-sm font-semibold">
             {isTeacher ? "Administrator" : activeStudent.name}
           </span>
-          {isTeacher && (
-            <button
-              onClick={resetDemoData}
-              className="rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-white"
-            >
-              Reset Demo
-            </button>
-          )}
           <form action="/api/auth/logout" method="post">
             <button
               type="submit"
@@ -1002,7 +1010,11 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
           </form>
 
           <div className="grid gap-2.5 md:grid-cols-2">
-            {state.students.map((stu) => (
+            {state.students.map((stu) => {
+              const authUser = storedUsers.find(
+                (u) => u.email.toLowerCase() === stu.email.toLowerCase()
+              );
+              return (
               <div
                 key={stu.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5"
@@ -1016,6 +1028,31 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
                   {(stu.phone || stu.timezone) && (
                     <div className="text-xs text-slate-500">
                       {[stu.phone, stu.timezone].filter(Boolean).join(" · ")}
+                    </div>
+                  )}
+                  {authUser && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                        @{authUser.username}
+                      </span>
+                      {authUser.lastLoginAt ? (
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                          Logged in
+                        </span>
+                      ) : authUser.hasPassword ? (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          Never logged in
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                          No password
+                        </span>
+                      )}
+                      {authUser.failedLoginCount > 0 && (
+                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                          Failed logins: {authUser.failedLoginCount}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1045,7 +1082,8 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {inviteStatus && (
