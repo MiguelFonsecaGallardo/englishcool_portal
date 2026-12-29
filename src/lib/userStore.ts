@@ -129,6 +129,7 @@ export interface ServerAccessRequest {
   email: string;
   desiredUsername: string;
   level: string;
+  passwordHash?: string;
   message?: string;
   status: "pending" | "accepted" | "rejected";
   createdAt: string;
@@ -167,6 +168,7 @@ export async function createServerAccessRequest(input: {
   email: string;
   desiredUsername: string;
   level: string;
+  password: string;
   message?: string;
 }): Promise<ServerAccessRequest> {
   const requests = await readRequests();
@@ -176,6 +178,7 @@ export async function createServerAccessRequest(input: {
     email: input.email.trim(),
     desiredUsername: input.desiredUsername.trim().toLowerCase(),
     level: input.level.trim() || "B1 Intermediate",
+    passwordHash: hashPassword(input.password),
     message: input.message?.trim() || undefined,
     status: "pending",
     createdAt: new Date().toISOString(),
@@ -201,6 +204,26 @@ export async function decideServerAccessRequest(
   await writeRequests(requests);
 
   if (decision === "accepted") {
+    if (updated.passwordHash) {
+      const users = await readStore();
+      const normalizedUsername = updated.desiredUsername.trim().toLowerCase();
+      const existingIndex = users.findIndex((u) => u.username === normalizedUsername);
+      const activeUser: StoredUser = {
+        username: normalizedUsername,
+        email: updated.email,
+        name: updated.name,
+        passwordHash: updated.passwordHash,
+        createdAt: existingIndex >= 0 ? users[existingIndex].createdAt : new Date().toISOString(),
+      };
+      if (existingIndex >= 0) {
+        users[existingIndex] = activeUser;
+      } else {
+        users.push(activeUser);
+      }
+      await writeStore(users);
+      return { request: updated, invitedUser: activeUser };
+    }
+
     const invitedUser = await createOrRefreshInvite({
       username: updated.desiredUsername,
       email: updated.email,

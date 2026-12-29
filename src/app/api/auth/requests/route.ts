@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     email?: string;
     desiredUsername?: string;
     level?: string;
+    password?: string;
     message?: string;
   };
   try {
@@ -34,10 +35,18 @@ export async function POST(request: Request) {
   const name = body.name?.trim();
   const email = body.email?.trim();
   const desiredUsername = body.desiredUsername?.trim().toLowerCase();
+  const password = body.password ?? "";
 
   if (!name || !email || !desiredUsername) {
     return NextResponse.json(
       { error: "Name, email, and desired username are required." },
+      { status: 400 }
+    );
+  }
+
+  if (password.length < 8) {
+    return NextResponse.json(
+      { error: "Password must be at least 8 characters long." },
       { status: 400 }
     );
   }
@@ -54,6 +63,7 @@ export async function POST(request: Request) {
     email,
     desiredUsername,
     level: body.level?.trim() || "B1 Intermediate",
+    password,
     message: body.message,
   });
 

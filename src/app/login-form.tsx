@@ -16,6 +16,7 @@ export default function LoginForm({
   const [reqEmail, setReqEmail] = useState("");
   const [reqUsername, setReqUsername] = useState("");
   const [reqLevel, setReqLevel] = useState("B1 Intermediate");
+  const [reqPassword, setReqPassword] = useState("");
   const [reqMessage, setReqMessage] = useState("");
   const [reqSubmitted, setReqSubmitted] = useState(false);
   const [reqError, setReqError] = useState("");
@@ -23,6 +24,10 @@ export default function LoginForm({
   async function handleRequestSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!reqName.trim() || !reqEmail.trim() || !reqUsername.trim()) return;
+    if (reqPassword.length < 8) {
+      setReqError("Password must be at least 8 characters long.");
+      return;
+    }
     setReqError("");
 
     try {
@@ -34,6 +39,7 @@ export default function LoginForm({
           email: reqEmail.trim(),
           desiredUsername: reqUsername.trim(),
           level: reqLevel,
+          password: reqPassword,
           message: reqMessage.trim() || undefined,
         }),
       });
@@ -46,6 +52,7 @@ export default function LoginForm({
       setReqName("");
       setReqEmail("");
       setReqUsername("");
+      setReqPassword("");
       setReqMessage("");
     } catch {
       setReqError("Network error while sending request.");
@@ -182,6 +189,21 @@ export default function LoginForm({
                     value={reqUsername}
                     onChange={(e) => setReqUsername(e.target.value)}
                     placeholder="e.g. abril_english"
+                    className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-purple-300"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Password * (min. 8 characters)
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    maxLength={256}
+                    value={reqPassword}
+                    onChange={(e) => setReqPassword(e.target.value)}
+                    placeholder="At least 8 characters"
                     className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-purple-300"
                   />
                 </div>
