@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  AuthenticatedSession,
   authenticateCredentials,
   createSessionToken,
   isAuthConfigured,
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
 
   const username = formData.get("username");
   const password = formData.get("password");
+  const loginMode = formData.get("loginMode");
   if (
     typeof username !== "string" ||
     typeof password !== "string" ||
@@ -32,9 +34,13 @@ export async function POST(request: Request) {
     return NextResponse.redirect(new URL("/?error=invalid", request.url), { status: 303 });
   }
 
-  const session = await authenticateCredentials(username, password);
+  const session: AuthenticatedSession | null = await authenticateCredentials(username, password);
   if (!session) {
     return NextResponse.redirect(new URL("/?error=invalid", request.url), { status: 303 });
+  }
+
+  if (session.role === "student" && loginMode === "kids") {
+    session.portalMode = "kids";
   }
 
   const response = NextResponse.redirect(new URL("/", request.url), { status: 303 });

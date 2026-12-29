@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { INITIAL_STATE } from "@/lib/seedData";
 import type { AuthenticatedSession } from "@/lib/session";
+import KidsPortalApp from "./KidsPortalApp";
 import {
   ACCESS_REQUESTS_STORAGE_KEY,
   AcademyState,
@@ -31,6 +32,10 @@ import {
 const STORAGE_KEY = "glowspeak_academy_state_v1";
 
 export default function GlowSpeakApp({ session }: { session: AuthenticatedSession }) {
+  if (session.role === "student" && session.portalMode === "kids") {
+    return <KidsPortalApp session={session} />;
+  }
+
   const isTeacher = session.role === "teacher";
   const studentId = session.role === "student" ? "stu-abril" : INITIAL_STATE.activeStudentId;
   const [state, setState] = useState<AcademyState>(() => ({

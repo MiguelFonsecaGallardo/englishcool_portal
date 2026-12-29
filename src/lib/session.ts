@@ -9,6 +9,7 @@ const SESSION_DURATION_SECONDS = 60 * 60 * 8;
 export interface AuthenticatedSession {
   username: string;
   role: Role;
+  portalMode?: "standard" | "kids";
   expiresAt: number;
 }
 

@@ -121,6 +121,7 @@ export default function LoginForm({
         )}
 
         <form action="/api/auth/login" method="post" className="space-y-4">
+          <input type="hidden" name="loginMode" value={isKidsMode ? "kids" : "standard"} />
           <div className="space-y-1.5">
             <label htmlFor="username" className="text-sm font-semibold text-slate-700">
               {isKidsMode ? "Kid Username 🧒" : "Username"}
