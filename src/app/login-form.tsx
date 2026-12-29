@@ -11,6 +11,7 @@ export default function LoginForm({
   configured: boolean;
   error?: string;
 }) {
+  const [isKidsMode, setIsKidsMode] = useState(false);
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [reqName, setReqName] = useState("");
   const [reqEmail, setReqEmail] = useState("");
@@ -62,11 +63,48 @@ export default function LoginForm({
     <main className="mx-auto flex min-h-screen max-w-md items-center px-4 py-10">
       <section className="y2k-card w-full space-y-6 rounded-3xl p-8">
         <div className="space-y-2 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-300 via-purple-200 to-sky-200 text-2xl">
-            ✨
+          <div
+            className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-2xl ${
+              isKidsMode
+                ? "bg-gradient-to-br from-amber-200 via-pink-200 to-sky-200"
+                : "bg-gradient-to-br from-pink-300 via-purple-200 to-sky-200"
+            }`}
+          >
+            {isKidsMode ? "🌟" : "✨"}
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">GlowSpeak English Academy</h1>
-          <p className="text-sm text-slate-600">Sign in to open your class portal.</p>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {isKidsMode ? "GlowSpeak Kids Club" : "GlowSpeak English Academy"}
+          </h1>
+          <p className="text-sm text-slate-600">
+            {isKidsMode
+              ? "Hi! Enter your kid username and secret password to start!"
+              : "Sign in to open your class portal."}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-purple-50/80 p-1">
+          <button
+            type="button"
+            onClick={() => setIsKidsMode(false)}
+            className={`rounded-xl py-2 text-xs font-bold transition ${
+              !isKidsMode
+                ? "bg-white text-purple-800 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Standard Sign in
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsKidsMode(true)}
+            className={`rounded-xl py-2 text-xs font-bold transition ${
+              isKidsMode
+                ? "bg-gradient-to-r from-amber-300 to-pink-300 text-slate-900 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            🎈 Kids Sign in
+          </button>
         </div>
 
         {!configured && (
@@ -85,7 +123,7 @@ export default function LoginForm({
         <form action="/api/auth/login" method="post" className="space-y-4">
           <div className="space-y-1.5">
             <label htmlFor="username" className="text-sm font-semibold text-slate-700">
-              Username
+              {isKidsMode ? "Kid Username 🧒" : "Username"}
             </label>
             <input
               id="username"
@@ -93,12 +131,13 @@ export default function LoginForm({
               autoComplete="username"
               required
               maxLength={64}
+              placeholder={isKidsMode ? "Your kid username" : ""}
               className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-purple-300"
             />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="password" className="text-sm font-semibold text-slate-700">
-              Password
+              {isKidsMode ? "Secret Password 🔑" : "Password"}
             </label>
             <input
               id="password"
@@ -107,15 +146,20 @@ export default function LoginForm({
               autoComplete="current-password"
               required
               maxLength={256}
+              placeholder={isKidsMode ? "Your secret password" : ""}
               className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-purple-300"
             />
           </div>
           <button
             type="submit"
             disabled={!configured}
-            className="w-full rounded-xl bg-gradient-to-r from-pink-400 to-purple-500 px-4 py-2.5 font-bold text-white shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+            className={`w-full rounded-xl px-4 py-2.5 font-bold shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 ${
+              isKidsMode
+                ? "bg-gradient-to-r from-amber-400 via-pink-400 to-sky-400 text-white"
+                : "bg-gradient-to-r from-pink-400 to-purple-500 text-white"
+            }`}
           >
-            Sign in
+            {isKidsMode ? "Let's Go! 🚀" : "Sign in"}
           </button>
         </form>
 
