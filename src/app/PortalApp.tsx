@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  KeyRound,
   Mail,
   Plus,
   Sparkles,
@@ -85,6 +86,9 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   const [stuError, setStuError] = useState("");
   const [inviteStatus, setInviteStatus] = useState<{ url: string; email: string } | null>(null);
   const [backupStatus, setBackupStatus] = useState<string>("");
+  const [resettingStudentId, setResettingStudentId] = useState<string | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState("");
+  const [resetPasswordMsg, setResetPasswordMsg] = useState("");
   const [storedUsers, setStoredUsers] = useState<
     Array<{
       username: string;
@@ -291,6 +295,41 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
     }));
     if (editingStudentId === targetId) {
       resetStudentForm();
+    }
+  }
+
+  async function handleAdminResetPassword(stu: AcademyState["students"][number], username?: string) {
+    if (resetPasswordValue.length < 8) {
+      setResetPasswordMsg("Password must be at least 8 characters.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username,
+          email: stu.email,
+          name: stu.name,
+          newPassword: resetPasswordValue,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResetPasswordMsg(data.error || "Could not reset password.");
+        return;
+      }
+      setResetPasswordMsg(data.message || "Password updated.");
+      setResetPasswordValue("");
+      setResettingStudentId(null);
+      fetch("/api/auth/users")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.users) setStoredUsers(d.users);
+        })
+        .catch(() => {});
+    } catch {
+      setResetPasswordMsg("Network error while resetting password.");
     }
   }
 
@@ -1079,6 +1118,18 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
                   </button>
                   <button
                     type="button"
+                    onClick={() => {
+                      setResettingStudentId((prev) => (prev === stu.id ? null : stu.id));
+                      setResetPasswordValue("");
+                      setResetPasswordMsg("");
+                    }}
+                    title="Reset student password"
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" /> Reset Pass
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => startEditStudent(stu)}
                     className="rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1 text-xs font-semibold text-purple-700 hover:bg-purple-100"
                   >
@@ -1093,10 +1144,45 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
+                {resettingStudentId === stu.id && (
+                  <div className="w-full flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 mt-1">
+                    <input
+                      type="password"
+                      minLength={8}
+                      value={resetPasswordValue}
+                      onChange={(e) => setResetPasswordValue(e.target.value)}
+                      placeholder="New password (min. 8 chars)"
+                      className="flex-1 min-w-[180px] rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleAdminResetPassword(stu, authUser?.username)}
+                      className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-600"
+                    >
+                      Save Password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResettingStudentId(null);
+                        setResetPasswordValue("");
+                      }}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </div>
               );
             })}
           </div>
+
+          {resetPasswordMsg && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
+              {resetPasswordMsg}
+            </div>
+          )}
 
           {inviteStatus && (
             <div className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">

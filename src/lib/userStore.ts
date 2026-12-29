@@ -171,6 +171,49 @@ export async function listStoredUsers() {
   }));
 }
 
+export async function adminResetUserPassword(input: {
+  username?: string;
+  email: string;
+  name: string;
+  newPassword: string;
+}): Promise<StoredUser | null> {
+  if (input.newPassword.length < 8) return null;
+  const users = await readStore();
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const normalizedUsername =
+    input.username?.trim().toLowerCase() ||
+    normalizedEmail.split("@")[0].replace(/[^a-z0-9_-]/g, "") ||
+    `student_${Date.now()}`;
+
+  if (normalizedUsername === "admin" || normalizedUsername === "abril") {
+    return null;
+  }
+
+  const idx = users.findIndex(
+    (u) => u.username === normalizedUsername || u.email.toLowerCase() === normalizedEmail
+  );
+
+  const updated: StoredUser = {
+    username: idx >= 0 ? users[idx].username : normalizedUsername,
+    email: input.email.trim(),
+    name: input.name.trim(),
+    passwordHash: hashPassword(input.newPassword),
+    inviteToken: undefined,
+    failedLoginCount: 0,
+    lastLoginAt: idx >= 0 ? users[idx].lastLoginAt : undefined,
+    lastFailedLoginAt: idx >= 0 ? users[idx].lastFailedLoginAt : undefined,
+    createdAt: idx >= 0 ? users[idx].createdAt : new Date().toISOString(),
+  };
+
+  if (idx >= 0) {
+    users[idx] = updated;
+  } else {
+    users.push(updated);
+  }
+  await writeStore(users);
+  return updated;
+}
+
 export interface ServerAccessRequest {
   id: string;
   name: string;

@@ -2,22 +2,8 @@ import { AcademyState } from "./types";
 
 export const INITIAL_STATE: AcademyState = {
   role: "teacher",
-  activeStudentId: "stu-ana",
+  activeStudentId: "stu-abril",
   students: [
-    {
-      id: "stu-ana",
-      name: "Ana Pérez",
-      email: "ana@example.com",
-      level: "B2 Upper-Intermediate",
-      enrolledCourseIds: ["crs-intermediate", "crs-intensive"],
-    },
-    {
-      id: "stu-carlos",
-      name: "Carlos Ruiz",
-      email: "carlos@example.com",
-      level: "B1 Intermediate",
-      enrolledCourseIds: ["crs-basic", "crs-intermediate"],
-    },
     {
       id: "stu-abril",
       name: "Abril",
@@ -69,7 +55,7 @@ export const INITIAL_STATE: AcademyState = {
       courseId: "crs-basic",
       title: "Everyday Greetings & Introductions",
       content: "Practice introducing yourself, asking simple questions, and daily routines.",
-      completedBy: ["stu-carlos"],
+      completedBy: [],
     },
     {
       id: "les-3",
@@ -77,7 +63,7 @@ export const INITIAL_STATE: AcademyState = {
       title: "Phrasal Verbs for Small Talk",
       content: "Practice 'bring up', 'catch up', 'tune in', and 'wrap up' in casual conversations.",
       resourceUrl: "https://example.com/phrasal-verbs-deck",
-      completedBy: ["stu-ana"],
+      completedBy: [],
     },
     {
       id: "les-4",
@@ -90,20 +76,11 @@ export const INITIAL_STATE: AcademyState = {
   ],
   slots: [
     { id: "slt-1", dayLabel: "Wed, Dec 30", timeLabel: "17:00 CET", status: "available" },
-    { id: "slt-2", dayLabel: "Wed, Dec 30", timeLabel: "18:30 CET", status: "booked", bookedByStudentId: "stu-ana", courseId: "crs-intermediate" },
+    { id: "slt-2", dayLabel: "Wed, Dec 30", timeLabel: "18:30 CET", status: "available" },
     { id: "slt-3", dayLabel: "Thu, Dec 31", timeLabel: "10:00 CET", status: "available" },
     { id: "slt-4", dayLabel: "Thu, Dec 31", timeLabel: "12:00 CET", status: "unavailable" },
     { id: "slt-5", dayLabel: "Fri, Jan 1", timeLabel: "16:00 CET", status: "available" },
     { id: "slt-6", dayLabel: "Sat, Jan 2", timeLabel: "11:00 CET", status: "available" },
   ],
-  reminders: [
-    {
-      id: "rem-1",
-      title: "Live Speaking Session",
-      studentName: "Ana Pérez",
-      courseTitle: "Conversational English B2",
-      whenLabel: "Wed, Dec 30 · 18:30 CET",
-      zoomLink: "https://zoom.us/j/glowspeak-b2",
-    },
-  ],
+  reminders: [],
 };
