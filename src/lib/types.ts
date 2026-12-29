@@ -5,6 +5,9 @@ export interface StudentProfile {
   name: string;
   email: string;
   level: string;
+  phone?: string;
+  timezone?: string;
+  learningGoals?: string;
   enrolledCourseIds: string[];
 }
 
