@@ -37,7 +37,12 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   }
 
   const isTeacher = session.role === "teacher";
-  const studentId = session.role === "student" ? "stu-abril" : INITIAL_STATE.activeStudentId;
+  const studentId =
+    session.role === "student"
+      ? session.username === "abril"
+        ? "stu-abril"
+        : `stu-${session.username.toLowerCase().replace(/[^a-z0-9_-]/g, "")}`
+      : INITIAL_STATE.activeStudentId;
   const [state, setState] = useState<AcademyState>(() => ({
     ...INITIAL_STATE,
     role: session.role,
@@ -423,8 +428,15 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   }
 
   const activeStudent = useMemo(
-    () => state.students.find((s) => s.id === studentId) ?? state.students[0],
-    [state.students, studentId]
+    () =>
+      state.students.find((s) => s.id === studentId) ?? {
+        id: studentId,
+        name: session.username,
+        email: "",
+        level: "English Student",
+        enrolledCourseIds: [INITIAL_STATE.courses[0].id],
+      },
+    [state.students, studentId, session.username]
   );
 
   useEffect(() => {

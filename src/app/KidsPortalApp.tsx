@@ -59,7 +59,10 @@ const QUIZ_QUESTIONS = [
 ];
 
 export default function KidsPortalApp({ session }: { session: AuthenticatedSession }) {
-  const studentId = "stu-abril";
+  const studentId =
+    session.username === "abril"
+      ? "stu-abril"
+      : `stu-${session.username.toLowerCase().replace(/[^a-z0-9_-]/g, "")}`;
   const [state, setState] = useState<AcademyState>(() => ({
     ...INITIAL_STATE,
     role: "student",
@@ -124,8 +127,15 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
   }, [state, hydrated, studentId]);
 
   const activeStudent = useMemo(
-    () => state.students.find((s) => s.id === studentId) ?? state.students[0],
-    [state.students, studentId]
+    () =>
+      state.students.find((s) => s.id === studentId) ?? {
+        id: studentId,
+        name: session.username,
+        email: "",
+        level: "English Student",
+        enrolledCourseIds: [INITIAL_STATE.courses[0].id],
+      },
+    [state.students, studentId, session.username]
   );
 
   useEffect(() => {
