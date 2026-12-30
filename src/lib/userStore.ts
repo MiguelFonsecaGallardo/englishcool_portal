@@ -1,6 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { supabase } from "./supabase";
 
 export interface StoredUser {
   username: string;
@@ -19,6 +20,31 @@ const PRIMARY_STORE_PATH = path.join(process.cwd(), ".data", "users.json");
 const FALLBACK_STORE_PATH = "/tmp/glowspeak-users.json";
 
 async function readStore(): Promise<StoredUser[]> {
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from("app_users")
+        .select(
+          "username, email, name, password_hash, invite_token, last_login_at, last_failed_login_at, failed_login_count, created_at"
+        );
+      if (!error && Array.isArray(data)) {
+        return data.map((row) => ({
+          username: row.username,
+          email: row.email,
+          name: row.name,
+          passwordHash: row.password_hash ?? undefined,
+          inviteToken: row.invite_token ?? undefined,
+          lastLoginAt: row.last_login_at ?? undefined,
+          lastFailedLoginAt: row.last_failed_login_at ?? undefined,
+          failedLoginCount: row.failed_login_count ?? 0,
+          createdAt: row.created_at ?? new Date().toISOString(),
+        }));
+      }
+    } catch {
+      // fallback to local file store
+    }
+  }
+
   for (const filePath of [PRIMARY_STORE_PATH, FALLBACK_STORE_PATH]) {
     try {
       const raw = await fs.readFile(filePath, "utf8");
@@ -32,6 +58,28 @@ async function readStore(): Promise<StoredUser[]> {
 }
 
 async function writeStore(users: StoredUser[]): Promise<void> {
+  if (supabase && users.length > 0) {
+    try {
+      const rows = users.map((u) => ({
+        username: u.username,
+        email: u.email,
+        name: u.name,
+        password_hash: u.passwordHash ?? null,
+        invite_token: u.inviteToken ?? null,
+        last_login_at: u.lastLoginAt ?? null,
+        last_failed_login_at: u.lastFailedLoginAt ?? null,
+        failed_login_count: u.failedLoginCount ?? 0,
+        created_at: u.createdAt,
+      }));
+      const { error } = await supabase
+        .from("app_users")
+        .upsert(rows, { onConflict: "username" });
+      if (!error) return;
+    } catch {
+      // fallback to local file store
+    }
+  }
+
   const payload = JSON.stringify(users, null, 2);
   try {
     await fs.mkdir(path.dirname(PRIMARY_STORE_PATH), { recursive: true });

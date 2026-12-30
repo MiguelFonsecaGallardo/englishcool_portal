@@ -96,6 +96,8 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
     connected: boolean;
     configured: boolean;
     url?: string;
+    table?: string;
+    rows?: Record<string, unknown>[];
     message: string;
   } | null>(null);
   const [storedUsers, setStoredUsers] = useState<
@@ -307,10 +309,13 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
     }
   }
 
-  async function handleCheckSupabase() {
+  async function handleCheckSupabase(selectRows = false) {
     setDbCheckLoading(true);
     try {
-      const res = await fetch(`/api/admin/supabase-check?table=${encodeURIComponent(dbTable)}`);
+      const query = selectRows
+        ? `/api/admin/supabase-check?table=${encodeURIComponent(dbTable)}&select=1`
+        : `/api/admin/supabase-check?table=${encodeURIComponent(dbTable)}`;
+      const res = await fetch(query);
       const data = await res.json();
       setDbCheckResult(data);
     } catch {
@@ -1279,15 +1284,34 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
               </select>
               <button
                 type="button"
-                onClick={handleCheckSupabase}
+                onClick={() => handleCheckSupabase(false)}
                 disabled={dbCheckLoading}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
               >
                 <Database className="h-3.5 w-3.5" />
                 {dbCheckLoading ? "Checking..." : "Test Connection"}
               </button>
+              <button
+                type="button"
+                onClick={() => handleCheckSupabase(true)}
+                disabled={dbCheckLoading}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50"
+              >
+                Select
+              </button>
             </div>
           </div>
+          {dbCheckResult?.rows && (
+            <div className="max-h-60 overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs">
+              {dbCheckResult.rows.length === 0 ? (
+                <p className="text-slate-500">No rows found in {dbCheckResult.table}.</p>
+              ) : (
+                <pre className="whitespace-pre-wrap break-all text-slate-700">
+                  {JSON.stringify(dbCheckResult.rows, null, 2)}
+                </pre>
+              )}
+            </div>
+          )}
         </section>
       )}
 

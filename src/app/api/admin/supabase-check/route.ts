@@ -13,6 +13,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const rawTable = searchParams.get("table")?.trim() || "notes";
   const table = /^[a-zA-Z0-9_]+$/.test(rawTable) ? rawTable : "notes";
+  const shouldSelectRows = searchParams.get("select") === "1";
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const hasKey = Boolean(
@@ -29,6 +30,28 @@ export async function GET(request: Request) {
   }
 
   try {
+    if (shouldSelectRows) {
+      const { data, error } = await supabase.from(table).select("*").limit(20);
+      if (error) {
+        return NextResponse.json({
+          connected: false,
+          configured: true,
+          url: supabaseUrl,
+          table,
+          message: error.message,
+        });
+      }
+      return NextResponse.json({
+        connected: true,
+        configured: true,
+        url: supabaseUrl,
+        table,
+        rows: data ?? [],
+        count: data?.length ?? 0,
+        message: `Selected ${data?.length ?? 0} row(s) from "${table}".`,
+      });
+    }
+
     const { count, error } = await supabase
       .from(table)
       .select("*", { count: "exact", head: true });
