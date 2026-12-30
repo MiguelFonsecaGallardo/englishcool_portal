@@ -23,6 +23,7 @@ import {
 import { INITIAL_STATE } from "@/lib/seedData";
 import type { AuthenticatedSession } from "@/lib/session";
 import KidsPortalApp from "./KidsPortalApp";
+import { usePersistentAcademyState } from "./usePersistentAcademyState";
 import {
   ACCESS_REQUESTS_STORAGE_KEY,
   AcademyState,
@@ -30,8 +31,6 @@ import {
   AvailabilitySlot,
   ClassReminder,
 } from "@/lib/types";
-
-const STORAGE_KEY = "glowspeak_academy_state_v1";
 
 export default function EnglishcoolApp({ session }: { session: AuthenticatedSession }) {
   if (session.role === "student" && session.portalMode === "kids") {
@@ -45,12 +44,7 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
         ? "stu-abril"
         : `stu-${session.username.toLowerCase().replace(/[^a-z0-9_-]/g, "")}`
       : INITIAL_STATE.activeStudentId;
-  const [state, setState] = useState<AcademyState>(() => ({
-    ...INITIAL_STATE,
-    role: session.role,
-    activeStudentId: studentId,
-  }));
-  const [hydrated, setHydrated] = useState(false);
+  const { state, setState, saveStatus } = usePersistentAcademyState(session, studentId);
 
   // Teacher forms
   const [newLessonTitle, setNewLessonTitle] = useState("");
@@ -112,44 +106,6 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
       failedLoginCount: number;
     }>
   >([]);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<AcademyState>;
-        const savedStudents = parsed.students ?? INITIAL_STATE.students;
-        setState({
-          ...INITIAL_STATE,
-          ...parsed,
-          role: session.role,
-          activeStudentId: studentId,
-          students: [
-            ...savedStudents,
-            ...INITIAL_STATE.students.filter(
-              (student) => !savedStudents.some((savedStudent) => savedStudent.id === student.id)
-            ),
-          ],
-        });
-      }
-    } catch {
-      // ignore storage errors
-    } finally {
-      setHydrated(true);
-    }
-  }, [session.role, studentId]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ ...state, role: session.role, activeStudentId: studentId })
-      );
-    } catch {
-      // ignore
-    }
-  }, [state, hydrated, session.role, studentId]);
 
   useEffect(() => {
     if (!isTeacher) return;
@@ -730,6 +686,24 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <span
+            role="status"
+            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+              saveStatus === "error"
+                ? "bg-rose-100 text-rose-800"
+                : saveStatus === "saving" || saveStatus === "loading"
+                  ? "bg-amber-100 text-amber-800"
+                  : "bg-emerald-100 text-emerald-800"
+            }`}
+          >
+            {saveStatus === "error"
+              ? "Not saved"
+              : saveStatus === "saving"
+                ? "Saving…"
+                : saveStatus === "loading"
+                  ? "Loading…"
+                  : "Saved"}
+          </span>
           <span className="rounded-full border border-purple-100 bg-white/90 px-3 py-1.5 text-sm font-semibold">
             {isTeacher ? "Administrator" : activeStudent.name}
           </span>

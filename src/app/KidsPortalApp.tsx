@@ -17,8 +17,7 @@ import {
 import { INITIAL_STATE } from "@/lib/seedData";
 import type { AuthenticatedSession } from "@/lib/session";
 import { AcademyState } from "@/lib/types";
-
-const STORAGE_KEY = "glowspeak_academy_state_v1";
+import { usePersistentAcademyState } from "./usePersistentAcademyState";
 
 const KIDS_VIDEOS = [
   {
@@ -63,12 +62,7 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
     session.username === "abril"
       ? "stu-abril"
       : `stu-${session.username.toLowerCase().replace(/[^a-z0-9_-]/g, "")}`;
-  const [state, setState] = useState<AcademyState>(() => ({
-    ...INITIAL_STATE,
-    role: "student",
-    activeStudentId: studentId,
-  }));
-  const [hydrated, setHydrated] = useState(false);
+  const { state, setState, saveStatus } = usePersistentAcademyState(session, studentId);
   const [bookingCourseId, setBookingCourseId] = useState<string>("");
 
   // Personal info
@@ -87,44 +81,6 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
   const [quizIndex, setQuizIndex] = useState(0);
   const [quizScore, setQuizScore] = useState(0);
   const [quizFeedback, setQuizFeedback] = useState<string>("");
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<AcademyState>;
-        const savedStudents = parsed.students ?? INITIAL_STATE.students;
-        setState({
-          ...INITIAL_STATE,
-          ...parsed,
-          role: "student",
-          activeStudentId: studentId,
-          students: [
-            ...savedStudents,
-            ...INITIAL_STATE.students.filter(
-              (student) => !savedStudents.some((savedStudent) => savedStudent.id === student.id)
-            ),
-          ],
-        });
-      }
-    } catch {
-      // ignore
-    } finally {
-      setHydrated(true);
-    }
-  }, [studentId]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ ...state, role: "student", activeStudentId: studentId })
-      );
-    } catch {
-      // ignore
-    }
-  }, [state, hydrated, studentId]);
 
   const activeStudent = useMemo(
     () =>
@@ -309,6 +265,24 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <span
+              role="status"
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                saveStatus === "error"
+                  ? "bg-rose-100 text-rose-800"
+                  : saveStatus === "saving" || saveStatus === "loading"
+                    ? "bg-amber-100 text-amber-800"
+                    : "bg-emerald-100 text-emerald-800"
+              }`}
+            >
+              {saveStatus === "error"
+                ? "Not saved"
+                : saveStatus === "saving"
+                  ? "Saving…"
+                  : saveStatus === "loading"
+                    ? "Loading…"
+                    : "Saved"}
+            </span>
             <span className="rounded-full border-2 border-sky-300 bg-white px-3.5 py-1.5 text-sm font-bold text-sky-800">
               ⭐ {quizScore} pts
             </span>
