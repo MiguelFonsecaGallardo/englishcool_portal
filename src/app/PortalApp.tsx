@@ -13,6 +13,7 @@ import {
   KeyRound,
   Mail,
   Plus,
+  RefreshCw,
   Sparkles,
   Trash2,
   Upload,
@@ -44,7 +45,7 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
         ? "stu-abril"
         : `stu-${session.username.toLowerCase().replace(/[^a-z0-9_-]/g, "")}`
       : INITIAL_STATE.activeStudentId;
-  const { state, setState, saveStatus } = usePersistentAcademyState(session, studentId);
+  const { state, setState, saveStatus, refreshAcademyState } = usePersistentAcademyState(session, studentId);
 
   // Teacher forms
   const [newLessonTitle, setNewLessonTitle] = useState("");
@@ -1307,9 +1308,22 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Availability Calendar */}
         <section className="lg:col-span-5 y2k-card rounded-3xl p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-pink-600" />
-            <h2 className="font-bold text-base">Teacher Availability Calendar</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-pink-600" />
+              <h2 className="font-bold text-base">Teacher Availability Calendar</h2>
+            </div>
+            {isTeacher && (
+              <button
+                type="button"
+                onClick={() => void refreshAcademyState()}
+                disabled={saveStatus === "loading" || saveStatus === "saving"}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Refresh from database
+              </button>
+            )}
           </div>
 
           {!isTeacher && (
@@ -1396,7 +1410,7 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
                 type="submit"
                 className="rounded-xl bg-gradient-to-r from-pink-400 to-purple-400 px-3 py-2 text-xs font-bold text-white flex items-center gap-1"
               >
-                <Plus className="h-3.5 w-3.5" /> Add
+                <Plus className="h-3.5 w-3.5" /> Add availability slot
               </button>
             </form>
           )}

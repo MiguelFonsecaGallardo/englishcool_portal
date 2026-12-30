@@ -87,5 +87,20 @@ export function usePersistentAcademyState(session: AuthenticatedSession, activeS
     return () => clearTimeout(timer);
   }, [activeStudentId, hydrated, session.role, session.username, state]);
 
-  return { state, setState, hydrated, saveStatus };
+  const refreshAcademyState = async () => {
+    setSaveStatus("loading");
+    try {
+      const response = await fetch("/api/academy/state", { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not refresh shared academy data.");
+      setState(normalizeAcademyState(data.state, session.role, session.username, activeStudentId));
+      setSaveStatus(data.state ? "saved" : "error");
+      return Boolean(data.state);
+    } catch {
+      setSaveStatus("error");
+      return false;
+    }
+  };
+
+  return { state, setState, hydrated, saveStatus, refreshAcademyState };
 }
