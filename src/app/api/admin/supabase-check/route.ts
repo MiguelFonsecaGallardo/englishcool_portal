@@ -25,7 +25,9 @@ export async function GET() {
   }
 
   try {
-    const { error } = await supabase.auth.getSession();
+    const { count, error } = await supabase
+      .from("notes")
+      .select("*", { count: "exact", head: true });
     if (error) {
       return NextResponse.json({
         connected: false,
@@ -39,7 +41,7 @@ export async function GET() {
       connected: true,
       configured: true,
       url: supabaseUrl,
-      message: "Connected to Supabase successfully.",
+      message: `Connected to Supabase table "notes" (${count ?? 0} rows).`,
     });
   } catch (err) {
     return NextResponse.json({
