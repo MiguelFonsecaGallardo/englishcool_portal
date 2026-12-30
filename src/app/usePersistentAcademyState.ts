@@ -119,7 +119,7 @@ export function usePersistentAcademyState(session: AuthenticatedSession, activeS
     }
   };
 
-  const confirmStateSaved = async () => {
+  const confirmStateSaved = async (bookingId?: string) => {
     const sequence = ++saveSequence.current;
     setSaveStatus("saving");
     try {
@@ -134,6 +134,9 @@ export function usePersistentAcademyState(session: AuthenticatedSession, activeS
       if (!saveResponse.ok) {
         throw new Error(saveData.error || `Database save failed (HTTP ${saveResponse.status}).`);
       }
+      if (bookingId && saveData.rejectedBookingIds?.includes(bookingId)) {
+        throw new Error("This slot is no longer available or is not assigned to your course. Refresh availability and choose another slot.");
+      }
 
       const readResponse = await fetch("/api/academy/state", { cache: "no-store" });
       const readData = await readResponse.json().catch(() => ({}));
@@ -142,9 +145,12 @@ export function usePersistentAcademyState(session: AuthenticatedSession, activeS
       }
 
       if (session.role === "student") {
-        const studentBookings = snapshot.slots.filter(
+        const activeBookings = snapshot.slots.filter(
           (slot) => slot.status === "booked" && slot.bookedByStudentId === activeStudentId
         );
+        const studentBookings = bookingId
+          ? activeBookings.filter((slot) => slot.id === bookingId)
+          : activeBookings.slice(-1);
         const storedSlots = readData.state.slots as AcademyState["slots"];
         const allBookingsStored = studentBookings.every((booking) =>
           storedSlots.some(

@@ -20,8 +20,17 @@ function mergeStudentState(current: AcademyState, incoming: AcademyState, userna
   const currentStudent = current.students.find((student) => student.id === studentId);
   const incomingStudent = incoming.students.find((student) => student.id === studentId);
   const nextName = incomingStudent?.name?.trim() || currentStudent?.name || username;
-  const enrolledCourseIds = currentStudent?.enrolledCourseIds ??
-    (current.courses[0] ? [current.courses[0].id] : []);
+  const validCourseIds = new Set(current.courses.map((course) => course.id));
+  const requestedEnrollments = (incomingStudent?.enrolledCourseIds ?? []).filter((id) =>
+    validCourseIds.has(id)
+  );
+  const enrolledCourseIds = currentStudent?.enrolledCourseIds.length
+    ? currentStudent.enrolledCourseIds
+    : requestedEnrollments.length
+      ? requestedEnrollments
+      : current.courses[0]
+        ? [current.courses[0].id]
+        : [];
 
   let students = current.students.map((student) =>
     student.id === studentId && incomingStudent
@@ -157,6 +166,7 @@ export async function PUT(request: Request) {
 
   try {
     let state: AcademyState;
+    let rejectedBookingIds: string[] = [];
     if (session.role === "teacher") {
       state = { ...body.state, role: "teacher" };
     } else {
@@ -173,6 +183,20 @@ export async function PUT(request: Request) {
         );
       }
       state = mergeStudentState(data.state, body.state, session.username);
+      const studentId = studentIdForUsername(session.username);
+      rejectedBookingIds = body.state.slots
+        .filter((slot) => slot.status === "booked" && slot.bookedByStudentId === studentId)
+        .filter(
+          (slot) =>
+            !state.slots.some(
+              (savedSlot) =>
+                savedSlot.id === slot.id &&
+                savedSlot.status === "booked" &&
+                savedSlot.bookedByStudentId === studentId &&
+                savedSlot.courseId === slot.courseId
+            )
+        )
+        .map((slot) => slot.id);
     }
 
     const { error } = await userStoreSupabase.from("academy_state").upsert(
@@ -180,7 +204,7 @@ export async function PUT(request: Request) {
       { onConflict: "id" }
     );
     if (error) throw error;
-    return NextResponse.json({ saved: true });
+    return NextResponse.json({ saved: true, rejectedBookingIds });
   } catch (error) {
     console.error("Could not save academy state:", error);
     return NextResponse.json({ error: "Could not save shared academy data to Supabase." }, { status: 503 });

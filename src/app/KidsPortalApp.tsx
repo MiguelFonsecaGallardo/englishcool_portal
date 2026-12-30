@@ -190,7 +190,16 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
   async function handleConfirmBooking() {
     setConfirmingBooking(true);
     setBookingConfirmation("");
-    const confirmation = await confirmStateSaved();
+    const activeBookings = state.slots.filter(
+      (slot) => slot.status === "booked" && slot.bookedByStudentId === activeStudent.id
+    );
+    const latestReminder = state.reminders.find((reminder) => reminder.studentName === activeStudent.name);
+    const selectedBooking = latestReminder
+      ? activeBookings.find((slot) => latestReminder.whenLabel === `${slot.dayLabel} · ${slot.timeLabel}`)
+      : undefined;
+    const confirmation = await confirmStateSaved(
+      selectedBooking?.id ?? activeBookings[activeBookings.length - 1]?.id
+    );
     setBookingConfirmation(confirmation.message);
     setConfirmingBooking(false);
   }
