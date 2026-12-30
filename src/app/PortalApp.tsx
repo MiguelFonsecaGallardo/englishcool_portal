@@ -706,7 +706,10 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight">GlowSpeak English Academy</h1>
+              <div>
+                <h1 className="text-xl font-bold tracking-tight">Englishcool Academy</h1>
+                <p className="text-xs font-medium text-slate-500">by April Fonseca</p>
+              </div>
               {isTeacher && (
                 <span className="rounded-full bg-pink-200/90 px-2.5 py-0.5 text-xs font-semibold text-pink-900">
                   Y2K Teacher Mode

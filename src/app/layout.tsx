@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GlowSpeak English Academy",
+  title: "Englishcool Academy by April Fonseca",
   description: "English classes portal with teacher availability calendar, reminders, and Y2K pastel teacher mode.",
 };
 

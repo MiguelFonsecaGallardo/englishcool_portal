@@ -44,9 +44,9 @@ export async function POST(request: Request) {
 
   const origin = new URL(request.url).origin;
   const inviteUrl = `${origin}/invite?token=${user.inviteToken}`;
-  const subject = encodeURIComponent("GlowSpeak English Academy - Set up your account");
+  const subject = encodeURIComponent("Englishcool Academy - Set up your account");
   const mailBody = encodeURIComponent(
-    `Hi ${user.name},\n\nYou have been invited to GlowSpeak English Academy.\n\nYour username: ${user.username}\nSet your password (minimum 8 characters) here:\n${inviteUrl}\n\nSee you in class!`
+    `Hi ${user.name},\n\nYou have been invited to Englishcool Academy by April Fonseca.\n\nYour username: ${user.username}\nSet your password (minimum 8 characters) here:\n${inviteUrl}\n\nSee you in class!`
   );
   const mailtoUrl = `mailto:${encodeURIComponent(user.email)}?subject=${subject}&body=${mailBody}`;
 

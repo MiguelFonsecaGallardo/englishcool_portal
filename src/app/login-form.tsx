@@ -73,8 +73,9 @@ export default function LoginForm({
             {isKidsMode ? "🌟" : "✨"}
           </div>
           <h1 className="text-2xl font-bold tracking-tight">
-            {isKidsMode ? "GlowSpeak Kids Club" : "GlowSpeak English Academy"}
+            {isKidsMode ? "GlowSpeak Kids Club" : "Englishcool Academy"}
           </h1>
+          {!isKidsMode && <p className="text-xs font-medium text-slate-500">by April Fonseca</p>}
           <p className="text-sm text-slate-600">
             {isKidsMode
               ? "Hi! Enter your kid username and secret password to start!"

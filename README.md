@@ -1,4 +1,4 @@
-# GlowSpeak English Academy (Next.js + Vercel)
+# Englishcool Academy by April Fonseca (Next.js + Vercel)
 
 A starter web app for English classes with:
 - **Y2K Pastel Teacher Mode** vs **Student View** switcher

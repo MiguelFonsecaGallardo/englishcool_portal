@@ -28,9 +28,8 @@ export default async function InvitePage({
             ✨
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Set Your Password</h1>
-          <p className="text-sm text-slate-600">
-            GlowSpeak English Academy
-          </p>
+          <p className="text-sm font-semibold text-slate-700">Englishcool Academy</p>
+          <p className="text-xs font-medium text-slate-500">by April Fonseca</p>
         </div>
 
         {errorMessage && (

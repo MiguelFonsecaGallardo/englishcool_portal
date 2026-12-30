@@ -95,9 +95,9 @@ export async function PATCH(request: Request) {
   if (result.invitedUser?.inviteToken) {
     const origin = new URL(request.url).origin;
     const inviteUrl = `${origin}/invite?token=${result.invitedUser.inviteToken}`;
-    const subject = encodeURIComponent("GlowSpeak English Academy - Account Approved");
+    const subject = encodeURIComponent("Englishcool Academy - Account Approved");
     const mailBody = encodeURIComponent(
-      `Hi ${result.invitedUser.name},\n\nYour GlowSpeak English Academy account has been approved!\n\nYour username: ${result.invitedUser.username}\nSet your password (minimum 8 characters) here:\n${inviteUrl}\n\nSee you in class!`
+      `Hi ${result.invitedUser.name},\n\nYour Englishcool Academy by April Fonseca account has been approved!\n\nYour username: ${result.invitedUser.username}\nSet your password (minimum 8 characters) here:\n${inviteUrl}\n\nSee you in class!`
     );
     const mailtoUrl = `mailto:${encodeURIComponent(result.invitedUser.email)}?subject=${subject}&body=${mailBody}`;
 
