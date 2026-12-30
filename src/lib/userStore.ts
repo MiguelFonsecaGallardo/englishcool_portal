@@ -1,7 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { userStoreSupabase } from "./supabase";
+import { isSupabaseConfigured, userStoreSupabase } from "./supabase";
 
 export interface StoredUser {
   username: string;
@@ -27,9 +27,11 @@ export class UsernameTakenError extends Error {
 }
 
 async function readStore(): Promise<StoredUser[]> {
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (isSupabaseConfigured) {
     if (!userStoreSupabase) {
-      throw new Error("Set SUPABASE_SERVICE_ROLE_KEY to use database student accounts.");
+      throw new Error(
+        "Set SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY to use database student accounts."
+      );
     }
     const { data, error } = await userStoreSupabase
       .from("app_users")
@@ -63,9 +65,11 @@ async function readStore(): Promise<StoredUser[]> {
 }
 
 async function writeStore(users: StoredUser[]): Promise<void> {
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (isSupabaseConfigured) {
     if (!userStoreSupabase) {
-      throw new Error("Set SUPABASE_SERVICE_ROLE_KEY to use database student accounts.");
+      throw new Error(
+        "Set SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY to use database student accounts."
+      );
     }
     if (users.length === 0) return;
     const rows = users.map((u) => ({
@@ -98,9 +102,11 @@ async function writeStore(users: StoredUser[]): Promise<void> {
 }
 
 async function insertNewUser(user: StoredUser): Promise<void> {
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (isSupabaseConfigured) {
     if (!userStoreSupabase) {
-      throw new Error("Set SUPABASE_SERVICE_ROLE_KEY to use database student accounts.");
+      throw new Error(
+        "Set SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY to use database student accounts."
+      );
     }
     const { error } = await userStoreSupabase.from("app_users").insert({
       username: user.username,
@@ -307,9 +313,11 @@ const PRIMARY_REQUESTS_PATH = path.join(process.cwd(), ".data", "requests.json")
 const FALLBACK_REQUESTS_PATH = "/tmp/glowspeak-requests.json";
 
 async function readRequests(): Promise<ServerAccessRequest[]> {
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (isSupabaseConfigured) {
     if (!userStoreSupabase) {
-      throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing for Supabase registration storage.");
+      throw new Error(
+        "SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY is missing for Supabase registration storage."
+      );
     }
     const { data, error } = await userStoreSupabase
       .from("access_requests")
@@ -342,9 +350,11 @@ async function readRequests(): Promise<ServerAccessRequest[]> {
 }
 
 async function writeRequests(requests: ServerAccessRequest[]): Promise<void> {
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (isSupabaseConfigured) {
     if (!userStoreSupabase) {
-      throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing for Supabase registration storage.");
+      throw new Error(
+        "SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY is missing for Supabase registration storage."
+      );
     }
     const { error } = await userStoreSupabase.from("access_requests").upsert(
       requests.map((request) => ({
@@ -409,9 +419,11 @@ export async function createServerAccessRequest(input: {
     status: "pending",
     createdAt: new Date().toISOString(),
   };
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (isSupabaseConfigured) {
     if (!userStoreSupabase) {
-      throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing for Supabase registration storage.");
+      throw new Error(
+        "SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY is missing for Supabase registration storage."
+      );
     }
     const { error } = await userStoreSupabase.from("access_requests").insert({
       id: record.id,

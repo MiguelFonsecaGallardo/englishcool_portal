@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentSession } from "@/lib/session";
-import { supabase } from "@/lib/supabase";
+import { isSupabaseConfigured, supabase, supabaseUrl } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 
@@ -15,17 +15,12 @@ export async function GET(request: Request) {
   const table = /^[a-zA-Z0-9_]+$/.test(rawTable) ? rawTable : "notes";
   const shouldSelectRows = searchParams.get("select") === "1";
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const hasKey = Boolean(
-    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY
-  );
-
-  if (!supabase || !supabaseUrl || !hasKey) {
+  if (!supabase || !isSupabaseConfigured) {
     return NextResponse.json({
       connected: false,
       configured: false,
       message:
-        "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_ANON_KEY) in Vercel.",
+        "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL (or SUPABASE_URL) and a server-side key in Vercel.",
     });
   }
 
