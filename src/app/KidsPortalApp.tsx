@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Gamepad2,
   PlayCircle,
+  RefreshCw,
   Star,
   User,
   Video,
@@ -62,7 +63,8 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
     session.username === "abril"
       ? "stu-abril"
       : `stu-${session.username.toLowerCase().replace(/[^a-z0-9_-]/g, "")}`;
-  const { state, setState, saveStatus, confirmStateSaved } = usePersistentAcademyState(session, studentId);
+  const { state, setState, saveStatus, refreshAvailability, confirmStateSaved } =
+    usePersistentAcademyState(session, studentId);
   const [bookingCourseId, setBookingCourseId] = useState<string>("");
   const [bookingConfirmation, setBookingConfirmation] = useState("");
   const [confirmingBooking, setConfirmingBooking] = useState(false);
@@ -574,6 +576,16 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
                 ))}
               </select>
             </div>
+
+            <button
+              type="button"
+              onClick={() => void refreshAvailability()}
+              disabled={saveStatus === "loading" || saveStatus === "saving"}
+              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 hover:bg-sky-100 disabled:opacity-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh availability
+            </button>
 
             {state.slots.some((slot) => slot.status === "booked" && slot.bookedByStudentId === activeStudent.id) && (
               <div className="space-y-1.5">

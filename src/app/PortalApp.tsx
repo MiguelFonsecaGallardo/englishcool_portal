@@ -45,7 +45,7 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
         ? "stu-abril"
         : `stu-${session.username.toLowerCase().replace(/[^a-z0-9_-]/g, "")}`
       : INITIAL_STATE.activeStudentId;
-  const { state, setState, saveStatus, refreshAcademyState, confirmStateSaved } =
+  const { state, setState, saveStatus, refreshAcademyState, refreshAvailability, confirmStateSaved } =
     usePersistentAcademyState(session, studentId);
 
   // Teacher forms
@@ -54,7 +54,10 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
   const [newLessonContent, setNewLessonContent] = useState("");
   const [newLessonUrl, setNewLessonUrl] = useState("");
 
-  const [newSlotDay, setNewSlotDay] = useState("Mon, Jan 4");
+  const [newSlotDay, setNewSlotDay] = useState(() => {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  });
   const [newSlotTime, setNewSlotTime] = useState("18:00 CET");
 
   // Student booking selection
@@ -591,9 +594,15 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
   const addAvailabilitySlot = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSlotDay.trim() || !newSlotTime.trim()) return;
+    const selectedDate = new Date(`${newSlotDay}T12:00:00`);
+    if (Number.isNaN(selectedDate.getTime())) return;
     const slot: AvailabilitySlot = {
       id: `slt-${Date.now()}`,
-      dayLabel: newSlotDay.trim(),
+      dayLabel: selectedDate.toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      }),
       timeLabel: newSlotTime.trim(),
       status: "available",
     };
@@ -1340,6 +1349,17 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
                 Refresh from database
               </button>
             )}
+            {!isTeacher && (
+              <button
+                type="button"
+                onClick={() => void refreshAvailability()}
+                disabled={saveStatus === "loading" || saveStatus === "saving"}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Refresh availability
+              </button>
+            )}
           </div>
 
           {!isTeacher && (
@@ -1428,18 +1448,20 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
           </div>
 
           {isTeacher && (
-            <form onSubmit={addAvailabilitySlot} className="pt-2 border-t border-purple-100 flex gap-2">
+            <form onSubmit={addAvailabilitySlot} className="pt-2 border-t border-purple-100 flex flex-wrap gap-2">
               <input
+                type="date"
                 value={newSlotDay}
                 onChange={(e) => setNewSlotDay(e.target.value)}
-                placeholder="Day (e.g. Tue, Jan 5)"
-                className="w-1/2 rounded-xl border border-purple-200 bg-white px-3 py-2 text-xs"
+                required
+                aria-label="Availability date"
+                className="min-w-36 flex-1 rounded-xl border border-purple-200 bg-white px-3 py-2 text-xs"
               />
               <input
                 value={newSlotTime}
                 onChange={(e) => setNewSlotTime(e.target.value)}
                 placeholder="Time (e.g. 17:00 CET)"
-                className="w-1/3 rounded-xl border border-purple-200 bg-white px-3 py-2 text-xs"
+                className="min-w-28 flex-1 rounded-xl border border-purple-200 bg-white px-3 py-2 text-xs"
               />
               <button
                 type="submit"

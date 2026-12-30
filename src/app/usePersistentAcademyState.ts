@@ -102,6 +102,23 @@ export function usePersistentAcademyState(session: AuthenticatedSession, activeS
     }
   };
 
+  const refreshAvailability = async () => {
+    setSaveStatus("loading");
+    try {
+      const response = await fetch("/api/academy/state", { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.state) {
+        throw new Error(data.error || "Could not refresh class availability.");
+      }
+      setState((previous) => ({ ...previous, slots: data.state.slots }));
+      setSaveStatus("saved");
+      return true;
+    } catch {
+      setSaveStatus("error");
+      return false;
+    }
+  };
+
   const confirmStateSaved = async () => {
     const sequence = ++saveSequence.current;
     setSaveStatus("saving");
@@ -150,5 +167,13 @@ export function usePersistentAcademyState(session: AuthenticatedSession, activeS
     }
   };
 
-  return { state, setState, hydrated, saveStatus, refreshAcademyState, confirmStateSaved };
+  return {
+    state,
+    setState,
+    hydrated,
+    saveStatus,
+    refreshAcademyState,
+    refreshAvailability,
+    confirmStateSaved,
+  };
 }
