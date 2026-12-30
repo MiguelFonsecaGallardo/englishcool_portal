@@ -62,8 +62,10 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
     session.username === "abril"
       ? "stu-abril"
       : `stu-${session.username.toLowerCase().replace(/[^a-z0-9_-]/g, "")}`;
-  const { state, setState, saveStatus } = usePersistentAcademyState(session, studentId);
+  const { state, setState, saveStatus, confirmStateSaved } = usePersistentAcademyState(session, studentId);
   const [bookingCourseId, setBookingCourseId] = useState<string>("");
+  const [bookingConfirmation, setBookingConfirmation] = useState("");
+  const [confirmingBooking, setConfirmingBooking] = useState(false);
 
   // Personal info
   const [profileName, setProfileName] = useState("");
@@ -160,6 +162,7 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
     const targetSlot = state.slots.find((s) => s.id === slotId);
     const course = state.courses.find((c) => c.id === bookingCourseId);
     if (!targetSlot || targetSlot.status !== "available" || !course) return;
+    setBookingConfirmation("");
 
     setState((prev) => ({
       ...prev,
@@ -180,6 +183,18 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
         ...prev.reminders,
       ],
     }));
+  }
+
+  async function handleConfirmBooking() {
+    setConfirmingBooking(true);
+    setBookingConfirmation("");
+    const confirmed = await confirmStateSaved();
+    setBookingConfirmation(
+      confirmed
+        ? "Reservation confirmed: it was read back from the database."
+        : "Could not confirm the reservation in the database. Please try again."
+    );
+    setConfirmingBooking(false);
   }
 
   function cancelSlot(slotId: string) {
@@ -559,6 +574,25 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
                 ))}
               </select>
             </div>
+
+            {state.slots.some((slot) => slot.status === "booked" && slot.bookedByStudentId === activeStudent.id) && (
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleConfirmBooking()}
+                  disabled={confirmingBooking}
+                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {confirmingBooking ? "Checking database…" : "Confirm reservation saved"}
+                </button>
+                {bookingConfirmation && (
+                  <p role="status" className={`text-xs ${bookingConfirmation.startsWith("Reservation confirmed") ? "text-emerald-700" : "text-rose-700"}`}>
+                    {bookingConfirmation}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="space-y-2.5">
               {state.slots.map((slot) => {

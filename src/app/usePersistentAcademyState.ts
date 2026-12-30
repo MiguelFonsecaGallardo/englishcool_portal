@@ -102,5 +102,53 @@ export function usePersistentAcademyState(session: AuthenticatedSession, activeS
     }
   };
 
-  return { state, setState, hydrated, saveStatus, refreshAcademyState };
+  const confirmStateSaved = async () => {
+    const sequence = ++saveSequence.current;
+    setSaveStatus("saving");
+    try {
+      await saveQueue.current.catch(() => undefined);
+      const snapshot = normalizeAcademyState(state, session.role, session.username, activeStudentId);
+      const saveResponse = await fetch("/api/academy/state", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: snapshot }),
+      });
+      const saveData = await saveResponse.json().catch(() => ({}));
+      if (!saveResponse.ok) throw new Error(saveData.error || "Could not save reservation.");
+
+      const readResponse = await fetch("/api/academy/state", { cache: "no-store" });
+      const readData = await readResponse.json().catch(() => ({}));
+      if (!readResponse.ok || !readData.state) {
+        throw new Error(readData.error || "Could not verify the saved reservation.");
+      }
+
+      if (session.role === "student") {
+        const studentBookings = snapshot.slots.filter(
+          (slot) => slot.status === "booked" && slot.bookedByStudentId === activeStudentId
+        );
+        const storedSlots = readData.state.slots as AcademyState["slots"];
+        const allBookingsStored = studentBookings.every((booking) =>
+          storedSlots.some(
+            (slot) =>
+              slot.id === booking.id &&
+              slot.status === "booked" &&
+              slot.bookedByStudentId === activeStudentId &&
+              slot.courseId === booking.courseId
+          )
+        );
+        if (!studentBookings.length || !allBookingsStored) {
+          throw new Error("The reservation is not present in the database yet.");
+        }
+      }
+
+      setState(normalizeAcademyState(readData.state, session.role, session.username, activeStudentId));
+      if (sequence === saveSequence.current) setSaveStatus("saved");
+      return true;
+    } catch {
+      if (sequence === saveSequence.current) setSaveStatus("error");
+      return false;
+    }
+  };
+
+  return { state, setState, hydrated, saveStatus, refreshAcademyState, confirmStateSaved };
 }

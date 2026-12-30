@@ -45,7 +45,8 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
         ? "stu-abril"
         : `stu-${session.username.toLowerCase().replace(/[^a-z0-9_-]/g, "")}`
       : INITIAL_STATE.activeStudentId;
-  const { state, setState, saveStatus, refreshAcademyState } = usePersistentAcademyState(session, studentId);
+  const { state, setState, saveStatus, refreshAcademyState, confirmStateSaved } =
+    usePersistentAcademyState(session, studentId);
 
   // Teacher forms
   const [newLessonTitle, setNewLessonTitle] = useState("");
@@ -58,6 +59,8 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
 
   // Student booking selection
   const [bookingCourseId, setBookingCourseId] = useState<string>("");
+  const [bookingConfirmation, setBookingConfirmation] = useState("");
+  const [confirmingBooking, setConfirmingBooking] = useState(false);
 
   // Student personal info form
   const [profileName, setProfileName] = useState("");
@@ -611,6 +614,7 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
 
   const bookSlotAsStudent = (slot: AvailabilitySlot) => {
     if (slot.status !== "available") return;
+    setBookingConfirmation("");
     const course =
       state.courses.find((c) => c.id === bookingCourseId) ??
       state.courses.find((c) => activeStudent.enrolledCourseIds.includes(c.id)) ??
@@ -634,6 +638,18 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
       ),
       reminders: [reminder, ...prev.reminders],
     }));
+  };
+
+  const handleConfirmBooking = async () => {
+    setConfirmingBooking(true);
+    setBookingConfirmation("");
+    const confirmed = await confirmStateSaved();
+    setBookingConfirmation(
+      confirmed
+        ? "Reservation confirmed: it was read back from the database."
+        : "Could not confirm the reservation in the database. Please try again."
+    );
+    setConfirmingBooking(false);
   };
 
   const dismissReminder = (reminderId: string) => {
@@ -1340,6 +1356,25 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
                   </option>
                 ))}
               </select>
+            </div>
+          )}
+
+          {!isTeacher && state.slots.some((slot) => slot.status === "booked" && slot.bookedByStudentId === activeStudent.id) && (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => void handleConfirmBooking()}
+                disabled={confirmingBooking}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {confirmingBooking ? "Checking database…" : "Confirm reservation saved"}
+              </button>
+              {bookingConfirmation && (
+                <p role="status" className={`text-xs ${bookingConfirmation.startsWith("Reservation confirmed") ? "text-emerald-700" : "text-rose-700"}`}>
+                  {bookingConfirmation}
+                </p>
+              )}
             </div>
           )}
 
