@@ -295,12 +295,13 @@ export default function KidsPortalApp({ session }: { session: AuthenticatedSessi
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-                  GlowSpeak Kids Playground
+                  Englishcool Kids Playground
                 </h1>
                 <span className="rounded-full bg-emerald-400 px-2.5 py-0.5 text-xs font-bold text-white">
                   Kids Club
                 </span>
               </div>
+              <p className="text-xs font-medium text-slate-600">by April Fonseca</p>
               <p className="text-sm font-medium text-slate-700">
                 Hi {session.username}! Watch videos, play games & join your English classes! 🌈
               </p>

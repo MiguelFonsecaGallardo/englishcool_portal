@@ -1,4 +1,4 @@
-import GlowSpeakApp from "./PortalApp";
+import EnglishcoolApp from "./PortalApp";
 import LoginForm from "./login-form";
 import { getCurrentSession, isAuthConfigured } from "@/lib/session";
 
@@ -34,5 +34,5 @@ export default async function HomePage({
     );
   }
 
-  return <GlowSpeakApp session={session} />;
+  return <EnglishcoolApp session={session} />;
 }

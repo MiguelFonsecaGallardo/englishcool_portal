@@ -33,7 +33,7 @@ import {
 
 const STORAGE_KEY = "glowspeak_academy_state_v1";
 
-export default function GlowSpeakApp({ session }: { session: AuthenticatedSession }) {
+export default function EnglishcoolApp({ session }: { session: AuthenticatedSession }) {
   if (session.role === "student" && session.portalMode === "kids") {
     return <KidsPortalApp session={session} />;
   }
@@ -455,7 +455,7 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `glowspeak-backup-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `englishcool-backup-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     setBackupStatus("CSV backup exported.");
