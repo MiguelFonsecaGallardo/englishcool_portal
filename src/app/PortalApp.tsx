@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Database,
   Download,
   KeyRound,
   Mail,
@@ -89,6 +90,13 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   const [resettingStudentId, setResettingStudentId] = useState<string | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState("");
   const [resetPasswordMsg, setResetPasswordMsg] = useState("");
+  const [dbCheckLoading, setDbCheckLoading] = useState(false);
+  const [dbCheckResult, setDbCheckResult] = useState<{
+    connected: boolean;
+    configured: boolean;
+    url?: string;
+    message: string;
+  } | null>(null);
   const [storedUsers, setStoredUsers] = useState<
     Array<{
       username: string;
@@ -295,6 +303,23 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
     }));
     if (editingStudentId === targetId) {
       resetStudentForm();
+    }
+  }
+
+  async function handleCheckSupabase() {
+    setDbCheckLoading(true);
+    try {
+      const res = await fetch("/api/admin/supabase-check");
+      const data = await res.json();
+      setDbCheckResult(data);
+    } catch {
+      setDbCheckResult({
+        connected: false,
+        configured: false,
+        message: "Network error while checking Supabase connection.",
+      });
+    } finally {
+      setDbCheckLoading(false);
     }
   }
 
@@ -1217,6 +1242,39 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
                 />
               </label>
             </div>
+          </div>
+
+          {/* Supabase Database Connection Check */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-purple-100 pt-4">
+            <div className="space-y-0.5 text-xs text-slate-600">
+              <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+                <Database className="h-3.5 w-3.5 text-emerald-600" />
+                Database Connection (Supabase)
+              </div>
+              {dbCheckResult ? (
+                <p
+                  className={
+                    dbCheckResult.connected
+                      ? "font-medium text-emerald-700"
+                      : "font-medium text-rose-700"
+                  }
+                >
+                  {dbCheckResult.message}
+                  {dbCheckResult.url ? ` (${dbCheckResult.url})` : ""}
+                </p>
+              ) : (
+                <p>Verify the connection to your Vercel Supabase database.</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleCheckSupabase}
+              disabled={dbCheckLoading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+            >
+              <Database className="h-3.5 w-3.5" />
+              {dbCheckLoading ? "Checking..." : "Test Connection"}
+            </button>
           </div>
         </section>
       )}
