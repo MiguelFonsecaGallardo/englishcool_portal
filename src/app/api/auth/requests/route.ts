@@ -73,7 +73,14 @@ export async function POST(request: Request) {
     if (error instanceof UsernameTakenError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
-    throw error;
+    console.error("Unable to submit student access request:", error);
+    return NextResponse.json(
+      {
+        error:
+          "Registration is temporarily unavailable because the student database could not be reached. Please contact the administrator.",
+      },
+      { status: 503 }
+    );
   }
 
   return NextResponse.json({ request: created }, { status: 201 });

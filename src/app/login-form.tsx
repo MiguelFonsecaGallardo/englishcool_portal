@@ -44,9 +44,11 @@ export default function LoginForm({
           message: reqMessage.trim() || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setReqError(data.error || "Could not send request.");
+        setReqError(
+          data.error || `Could not send request (server error ${res.status}). Please try again.`
+        );
         return;
       }
       setReqSubmitted(true);
