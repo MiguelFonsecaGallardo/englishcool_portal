@@ -15,7 +15,7 @@ npm run dev
 
 ## Authentication setup
 
-The portal has two accounts: `admin` (administrator) and `abril` (student). Configure their passwords and a random session-signing secret in `.env.local` for local development. Use `.env.example` as the variable-name template; do not commit real credentials.
+The portal has two built-in accounts: `admin` (administrator) and `abril` (student). Configure their passwords and a random session-signing secret in `.env.local` for local development. Student accounts created by the administrator are stored in Supabase `public.app_users`; apply the SQL migrations in `supabase/migrations` and configure `NEXT_PUBLIC_SUPABASE_URL` plus the server-only `SUPABASE_SERVICE_ROLE_KEY` in Vercel. Never expose the service role key in a `NEXT_PUBLIC_` variable. Use `.env.example` as the variable-name template; do not commit real credentials.
 
 ```env
 ADMIN_PASSWORD=your-admin-password
@@ -25,7 +25,7 @@ AUTH_SECRET=at-least-32-random-characters
 
 In Vercel, add `ADMIN_PASSWORD`, `STUDENT_PASSWORD`, and `AUTH_SECRET` under **Project Settings → Environment Variables** for each deployment environment, then redeploy. `AUTH_SECRET` must be at least 32 characters. The session cookie is HTTP-only, signed, and expires after 8 hours.
 
-The provided demo passwords are weak. Replace them with strong, unique passwords before using the portal with real users or data. The current academy data is stored in each browser's local storage; this demo login does not provide server-side data isolation.
+Replace demo passwords with strong, unique passwords before using the portal with real users or data. Student login passwords are stored as password hashes in Supabase.
 
 ## Deploy to Vercel
 

@@ -19,12 +19,7 @@ function getSecret() {
 
 export function isAuthConfigured() {
   const secret = getSecret();
-  return Boolean(
-    process.env.ADMIN_PASSWORD &&
-      process.env.STUDENT_PASSWORD &&
-      secret &&
-      secret.length >= 32
-  );
+  return Boolean(secret && secret.length >= 32);
 }
 
 function safeEqual(left: string, right: string) {
@@ -43,7 +38,7 @@ export async function authenticateCredentialsDetailed(
 ): Promise<AuthCredentialsResult> {
   const adminPassword = process.env.ADMIN_PASSWORD;
   const studentPassword = process.env.STUDENT_PASSWORD;
-  if (!adminPassword || !studentPassword || !isAuthConfigured()) {
+  if (!isAuthConfigured()) {
     return { ok: false, reason: "user_not_found" };
   }
 
@@ -52,6 +47,7 @@ export async function authenticateCredentialsDetailed(
 
   if (isAdmin || isAbril) {
     const expectedPassword = isAdmin ? adminPassword : studentPassword;
+    if (!expectedPassword) return { ok: false, reason: "no_password" };
     if (!safeEqual(password, expectedPassword)) {
       return { ok: false, reason: "wrong_password" };
     }
