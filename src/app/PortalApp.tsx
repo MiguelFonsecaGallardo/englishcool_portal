@@ -91,6 +91,7 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   const [resetPasswordValue, setResetPasswordValue] = useState("");
   const [resetPasswordMsg, setResetPasswordMsg] = useState("");
   const [dbCheckLoading, setDbCheckLoading] = useState(false);
+  const [dbTable, setDbTable] = useState("notes");
   const [dbCheckResult, setDbCheckResult] = useState<{
     connected: boolean;
     configured: boolean;
@@ -309,7 +310,7 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   async function handleCheckSupabase() {
     setDbCheckLoading(true);
     try {
-      const res = await fetch("/api/admin/supabase-check");
+      const res = await fetch(`/api/admin/supabase-check?table=${encodeURIComponent(dbTable)}`);
       const data = await res.json();
       setDbCheckResult(data);
     } catch {
@@ -1266,15 +1267,26 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
                 <p>Verify the connection to your Vercel Supabase database.</p>
               )}
             </div>
-            <button
-              type="button"
-              onClick={handleCheckSupabase}
-              disabled={dbCheckLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
-            >
-              <Database className="h-3.5 w-3.5" />
-              {dbCheckLoading ? "Checking..." : "Test Connection"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={dbTable}
+                onChange={(e) => setDbTable(e.target.value)}
+                aria-label="Select Supabase table"
+                className="rounded-xl border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+              >
+                <option value="notes">notes</option>
+                <option value="app_users">app_users</option>
+              </select>
+              <button
+                type="button"
+                onClick={handleCheckSupabase}
+                disabled={dbCheckLoading}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                <Database className="h-3.5 w-3.5" />
+                {dbCheckLoading ? "Checking..." : "Test Connection"}
+              </button>
+            </div>
           </div>
         </section>
       )}

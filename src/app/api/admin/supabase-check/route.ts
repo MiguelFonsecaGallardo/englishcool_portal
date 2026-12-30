@@ -4,11 +4,15 @@ import { supabase } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await getCurrentSession();
   if (!session || session.role !== "teacher") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const { searchParams } = new URL(request.url);
+  const rawTable = searchParams.get("table")?.trim() || "notes";
+  const table = /^[a-zA-Z0-9_]+$/.test(rawTable) ? rawTable : "notes";
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const hasKey = Boolean(
@@ -26,13 +30,14 @@ export async function GET() {
 
   try {
     const { count, error } = await supabase
-      .from("notes")
+      .from(table)
       .select("*", { count: "exact", head: true });
     if (error) {
       return NextResponse.json({
         connected: false,
         configured: true,
         url: supabaseUrl,
+        table,
         message: error.message,
       });
     }
@@ -41,7 +46,9 @@ export async function GET() {
       connected: true,
       configured: true,
       url: supabaseUrl,
-      message: `Connected to Supabase table "notes" (${count ?? 0} rows).`,
+      table,
+      count: count ?? 0,
+      message: `Connected to Supabase table "${table}" (${count ?? 0} rows).`,
     });
   } catch (err) {
     return NextResponse.json({
