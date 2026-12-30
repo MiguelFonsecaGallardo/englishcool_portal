@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentSession } from "@/lib/session";
-import { createOrRefreshInvite } from "@/lib/userStore";
+import { createOrRefreshInvite, UsernameTakenError } from "@/lib/userStore";
 
 export const runtime = "nodejs";
 
@@ -35,12 +35,20 @@ export async function POST(request: Request) {
     );
   }
 
-  const user = await createOrRefreshInvite({
-    username: rawUsername,
-    email,
-    name,
-    studentId: body.studentId,
-  });
+  let user;
+  try {
+    user = await createOrRefreshInvite({
+      username: rawUsername,
+      email,
+      name,
+      studentId: body.studentId,
+    });
+  } catch (error) {
+    if (error instanceof UsernameTakenError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    throw error;
+  }
 
   const origin = new URL(request.url).origin;
   const inviteUrl = `${origin}/invite?token=${user.inviteToken}`;

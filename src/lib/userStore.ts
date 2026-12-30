@@ -19,6 +19,13 @@ export interface StoredUser {
 const PRIMARY_STORE_PATH = path.join(process.cwd(), ".data", "users.json");
 const FALLBACK_STORE_PATH = "/tmp/glowspeak-users.json";
 
+export class UsernameTakenError extends Error {
+  constructor() {
+    super("That username is already taken. Please choose another one.");
+    this.name = "UsernameTakenError";
+  }
+}
+
 async function readStore(): Promise<StoredUser[]> {
   if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
     if (!userStoreSupabase) {
@@ -90,6 +97,34 @@ async function writeStore(users: StoredUser[]): Promise<void> {
   await fs.writeFile(FALLBACK_STORE_PATH, payload, "utf8");
 }
 
+async function insertNewUser(user: StoredUser): Promise<void> {
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    if (!userStoreSupabase) {
+      throw new Error("Set SUPABASE_SERVICE_ROLE_KEY to use database student accounts.");
+    }
+    const { error } = await userStoreSupabase.from("app_users").insert({
+      username: user.username,
+      email: user.email,
+      name: user.name,
+      password_hash: user.passwordHash ?? null,
+      invite_token: user.inviteToken ?? null,
+      last_login_at: user.lastLoginAt ?? null,
+      last_failed_login_at: user.lastFailedLoginAt ?? null,
+      failed_login_count: user.failedLoginCount ?? 0,
+      created_at: user.createdAt,
+    });
+    if (error?.code === "23505") throw new UsernameTakenError();
+    if (error) throw new Error(`Could not create student account in Supabase: ${error.message}`);
+    return;
+  }
+
+  const users = await readStore();
+  if (users.some((existing) => existing.username.toLowerCase() === user.username.toLowerCase())) {
+    throw new UsernameTakenError();
+  }
+  await writeStore([...users, user]);
+}
+
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
   const derived = scryptSync(password, salt, 64).toString("hex");
@@ -113,8 +148,10 @@ export async function createOrRefreshInvite(input: {
 }): Promise<StoredUser> {
   const users = await readStore();
   const normalizedUsername = input.username.trim().toLowerCase();
+  if (users.some((user) => user.username.toLowerCase() === normalizedUsername)) {
+    throw new UsernameTakenError();
+  }
   const inviteToken = randomBytes(24).toString("hex");
-  const existingIndex = users.findIndex((u) => u.username === normalizedUsername);
 
   const record: StoredUser = {
     username: normalizedUsername,
@@ -122,17 +159,10 @@ export async function createOrRefreshInvite(input: {
     name: input.name.trim(),
     studentId: input.studentId,
     inviteToken,
-    passwordHash: existingIndex >= 0 ? users[existingIndex].passwordHash : undefined,
-    createdAt: existingIndex >= 0 ? users[existingIndex].createdAt : new Date().toISOString(),
+    createdAt: new Date().toISOString(),
   };
 
-  if (existingIndex >= 0) {
-    users[existingIndex] = record;
-  } else {
-    users.push(record);
-  }
-
-  await writeStore(users);
+  await insertNewUser(record);
   return record;
 }
 
@@ -309,12 +339,26 @@ export async function createServerAccessRequest(input: {
   password: string;
   message?: string;
 }): Promise<ServerAccessRequest> {
+  const normalizedUsername = input.desiredUsername.trim().toLowerCase();
+  const users = await readStore();
+  if (users.some((user) => user.username.toLowerCase() === normalizedUsername)) {
+    throw new UsernameTakenError();
+  }
   const requests = await readRequests();
+  if (
+    requests.some(
+      (request) =>
+        request.status === "pending" &&
+        request.desiredUsername.toLowerCase() === normalizedUsername
+    )
+  ) {
+    throw new UsernameTakenError();
+  }
   const record: ServerAccessRequest = {
     id: `req-${Date.now()}`,
     name: input.name.trim(),
     email: input.email.trim(),
-    desiredUsername: input.desiredUsername.trim().toLowerCase(),
+    desiredUsername: normalizedUsername,
     level: input.level.trim() || "B1 Intermediate",
     passwordHash: hashPassword(input.password),
     message: input.message?.trim() || undefined,
@@ -337,38 +381,37 @@ export async function decideServerAccessRequest(
   const idx = requests.findIndex((r) => r.id === id);
   if (idx < 0) return null;
 
-  const updated: ServerAccessRequest = { ...requests[idx], status: decision };
-  requests[idx] = updated;
-  await writeRequests(requests);
-
   if (decision === "accepted") {
-    if (updated.passwordHash) {
-      const users = await readStore();
-      const normalizedUsername = updated.desiredUsername.trim().toLowerCase();
-      const existingIndex = users.findIndex((u) => u.username === normalizedUsername);
-      const activeUser: StoredUser = {
-        username: normalizedUsername,
-        email: updated.email,
-        name: updated.name,
-        passwordHash: updated.passwordHash,
-        createdAt: existingIndex >= 0 ? users[existingIndex].createdAt : new Date().toISOString(),
-      };
-      if (existingIndex >= 0) {
-        users[existingIndex] = activeUser;
-      } else {
-        users.push(activeUser);
-      }
-      await writeStore(users);
-      return { request: updated, invitedUser: activeUser };
+    const normalizedUsername = requests[idx].desiredUsername.trim().toLowerCase();
+    const users = await readStore();
+    if (users.some((user) => user.username.toLowerCase() === normalizedUsername)) {
+      throw new UsernameTakenError();
     }
-
-    const invitedUser = await createOrRefreshInvite({
-      username: updated.desiredUsername,
-      email: updated.email,
-      name: updated.name,
-    });
-    return { request: updated, invitedUser };
   }
 
-  return { request: updated };
+  const pending = requests[idx];
+  let invitedUser: StoredUser | undefined;
+  if (decision === "accepted") {
+    if (pending.passwordHash) {
+      invitedUser = {
+        username: pending.desiredUsername.trim().toLowerCase(),
+        email: pending.email,
+        name: pending.name,
+        passwordHash: pending.passwordHash,
+        createdAt: new Date().toISOString(),
+      };
+      await insertNewUser(invitedUser);
+    } else {
+      invitedUser = await createOrRefreshInvite({
+        username: pending.desiredUsername,
+        email: pending.email,
+        name: pending.name,
+      });
+    }
+  }
+
+  const updated: ServerAccessRequest = { ...pending, status: decision };
+  requests[idx] = updated;
+  await writeRequests(requests);
+  return { request: updated, invitedUser };
 }

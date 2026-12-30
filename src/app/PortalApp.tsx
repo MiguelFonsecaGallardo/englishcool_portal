@@ -75,6 +75,7 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
   const [profileError, setProfileError] = useState("");
   const [showPersonalInfo, setShowPersonalInfo] = useState(true);
   const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
+  const [accessRequestError, setAccessRequestError] = useState("");
 
   // Teacher student management form
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
@@ -181,6 +182,7 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
 
   async function handleAccessRequest(requestId: string, decision: "accepted" | "rejected") {
     const target = accessRequests.find((r) => r.id === requestId);
+    setAccessRequestError("");
     try {
       const res = await fetch("/api/auth/requests", {
         method: "PATCH",
@@ -188,7 +190,10 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
         body: JSON.stringify({ id: requestId, decision }),
       });
       const data = await res.json();
-      if (!res.ok) return;
+      if (!res.ok) {
+        setAccessRequestError(data.error || "Could not update the student request.");
+        return;
+      }
 
       setAccessRequests((prev) =>
         prev.map((r) => (r.id === requestId ? { ...r, status: decision } : r))
@@ -756,6 +761,12 @@ export default function GlowSpeakApp({ session }: { session: AuthenticatedSessio
               {pendingRequests.length} pending
             </span>
           </div>
+
+          {accessRequestError && (
+            <p role="alert" className="rounded-xl bg-rose-100 px-3 py-2 text-sm font-medium text-rose-800">
+              {accessRequestError}
+            </p>
+          )}
 
           <div className="space-y-2.5">
             {pendingRequests.map((req) => (

@@ -4,6 +4,7 @@ import {
   createServerAccessRequest,
   decideServerAccessRequest,
   listServerAccessRequests,
+  UsernameTakenError,
 } from "@/lib/userStore";
 
 export const runtime = "nodejs";
@@ -58,14 +59,22 @@ export async function POST(request: Request) {
     );
   }
 
-  const created = await createServerAccessRequest({
-    name,
-    email,
-    desiredUsername,
-    level: body.level?.trim() || "B1 Intermediate",
-    password,
-    message: body.message,
-  });
+  let created;
+  try {
+    created = await createServerAccessRequest({
+      name,
+      email,
+      desiredUsername,
+      level: body.level?.trim() || "B1 Intermediate",
+      password,
+      message: body.message,
+    });
+  } catch (error) {
+    if (error instanceof UsernameTakenError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    throw error;
+  }
 
   return NextResponse.json({ request: created }, { status: 201 });
 }
@@ -87,7 +96,15 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
   }
 
-  const result = await decideServerAccessRequest(body.id, body.decision);
+  let result;
+  try {
+    result = await decideServerAccessRequest(body.id, body.decision);
+  } catch (error) {
+    if (error instanceof UsernameTakenError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    throw error;
+  }
   if (!result) {
     return NextResponse.json({ error: "Request not found" }, { status: 404 });
   }
