@@ -131,12 +131,14 @@ export function usePersistentAcademyState(session: AuthenticatedSession, activeS
         body: JSON.stringify({ state: snapshot }),
       });
       const saveData = await saveResponse.json().catch(() => ({}));
-      if (!saveResponse.ok) throw new Error(saveData.error || "Could not save reservation.");
+      if (!saveResponse.ok) {
+        throw new Error(saveData.error || `Database save failed (HTTP ${saveResponse.status}).`);
+      }
 
       const readResponse = await fetch("/api/academy/state", { cache: "no-store" });
       const readData = await readResponse.json().catch(() => ({}));
       if (!readResponse.ok || !readData.state) {
-        throw new Error(readData.error || "Could not verify the saved reservation.");
+        throw new Error(readData.error || `Database verification failed (HTTP ${readResponse.status}).`);
       }
 
       if (session.role === "student") {
@@ -154,16 +156,19 @@ export function usePersistentAcademyState(session: AuthenticatedSession, activeS
           )
         );
         if (!studentBookings.length || !allBookingsStored) {
-          throw new Error("The reservation is not present in the database yet.");
+          throw new Error("The server accepted the save, but could not find this student's booked slots in the database. Refresh availability and try again.");
         }
       }
 
       setState(normalizeAcademyState(readData.state, session.role, session.username, activeStudentId));
       if (sequence === saveSequence.current) setSaveStatus("saved");
-      return true;
-    } catch {
+      return { ok: true, message: "Reservation confirmed: it was read back from the database." };
+    } catch (error) {
       if (sequence === saveSequence.current) setSaveStatus("error");
-      return false;
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : "Could not confirm the reservation in the database.",
+      };
     }
   };
 

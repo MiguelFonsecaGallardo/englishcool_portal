@@ -652,12 +652,8 @@ export default function EnglishcoolApp({ session }: { session: AuthenticatedSess
   const handleConfirmBooking = async () => {
     setConfirmingBooking(true);
     setBookingConfirmation("");
-    const confirmed = await confirmStateSaved();
-    setBookingConfirmation(
-      confirmed
-        ? "Reservation confirmed: it was read back from the database."
-        : "Could not confirm the reservation in the database. Please try again."
-    );
+    const confirmation = await confirmStateSaved();
+    setBookingConfirmation(confirmation.message);
     setConfirmingBooking(false);
   };
 

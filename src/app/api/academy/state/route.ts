@@ -20,7 +20,8 @@ function mergeStudentState(current: AcademyState, incoming: AcademyState, userna
   const currentStudent = current.students.find((student) => student.id === studentId);
   const incomingStudent = incoming.students.find((student) => student.id === studentId);
   const nextName = incomingStudent?.name?.trim() || currentStudent?.name || username;
-  const enrolledCourseIds = currentStudent?.enrolledCourseIds ?? [];
+  const enrolledCourseIds = currentStudent?.enrolledCourseIds ??
+    (current.courses[0] ? [current.courses[0].id] : []);
 
   let students = current.students.map((student) =>
     student.id === studentId && incomingStudent
@@ -45,7 +46,7 @@ function mergeStudentState(current: AcademyState, incoming: AcademyState, userna
       phone: incomingStudent.phone,
       timezone: incomingStudent.timezone,
       learningGoals: incomingStudent.learningGoals,
-      enrolledCourseIds: [],
+      enrolledCourseIds,
     };
     students = [...students, student];
   }
