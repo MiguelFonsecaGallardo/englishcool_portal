@@ -21,6 +21,8 @@ export default function LoginForm({
   const [reqMessage, setReqMessage] = useState("");
   const [reqSubmitted, setReqSubmitted] = useState(false);
   const [reqError, setReqError] = useState("");
+  const [reqDebug, setReqDebug] = useState(false);
+  const [reqDiagnostic, setReqDiagnostic] = useState<unknown>(null);
 
   async function handleRequestSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -30,6 +32,7 @@ export default function LoginForm({
       return;
     }
     setReqError("");
+    setReqDiagnostic(null);
 
     try {
       const res = await fetch("/api/auth/requests", {
@@ -42,6 +45,7 @@ export default function LoginForm({
           level: reqLevel,
           password: reqPassword,
           message: reqMessage.trim() || undefined,
+          debug: reqDebug,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -49,6 +53,7 @@ export default function LoginForm({
         setReqError(
           data.error || `Could not send request (server error ${res.status}). Please try again.`
         );
+        if (reqDebug) setReqDiagnostic(data.diagnostic ?? { status: res.status, body: data });
         return;
       }
       setReqSubmitted(true);
@@ -58,7 +63,8 @@ export default function LoginForm({
       setReqPassword("");
       setReqMessage("");
     } catch {
-      setReqError("Network error while sending request.");
+      setReqError("Could not reach the registration service. Check your connection and try again.");
+      if (reqDebug) setReqDiagnostic({ message: "The browser request did not receive an HTTP response." });
     }
   }
   return (
@@ -203,9 +209,16 @@ export default function LoginForm({
             ) : (
               <form onSubmit={handleRequestSubmit} className="space-y-3">
                 {reqError && (
-                  <p className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
-                    {reqError}
-                  </p>
+                  <div className="space-y-2">
+                    <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
+                      {reqError}
+                    </p>
+                    {reqDebug && reqDiagnostic ? (
+                      <pre className="max-h-48 overflow-auto rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] text-slate-700">
+                        {JSON.stringify(reqDiagnostic, null, 2)}
+                      </pre>
+                    ) : null}
+                  </div>
                 )}
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">Full Name *</label>
@@ -255,6 +268,15 @@ export default function LoginForm({
                     className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-purple-300"
                   />
                 </div>
+                <label className="flex items-center gap-2 text-xs text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={reqDebug}
+                    onChange={(e) => setReqDebug(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  Include extended technical details if registration fails
+                </label>
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">English Level</label>
                   <select

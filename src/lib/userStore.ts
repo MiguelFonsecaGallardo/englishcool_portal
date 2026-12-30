@@ -307,6 +307,28 @@ const PRIMARY_REQUESTS_PATH = path.join(process.cwd(), ".data", "requests.json")
 const FALLBACK_REQUESTS_PATH = "/tmp/glowspeak-requests.json";
 
 async function readRequests(): Promise<ServerAccessRequest[]> {
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    if (!userStoreSupabase) {
+      throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing for Supabase registration storage.");
+    }
+    const { data, error } = await userStoreSupabase
+      .from("access_requests")
+      .select("id, name, email, desired_username, level, password_hash, message, status, created_at")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(`Could not read access_requests: ${error.message}`);
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      desiredUsername: row.desired_username,
+      level: row.level,
+      passwordHash: row.password_hash,
+      message: row.message ?? undefined,
+      status: row.status,
+      createdAt: row.created_at,
+    }));
+  }
+
   for (const filePath of [PRIMARY_REQUESTS_PATH, FALLBACK_REQUESTS_PATH]) {
     try {
       const raw = await fs.readFile(filePath, "utf8");
@@ -320,6 +342,28 @@ async function readRequests(): Promise<ServerAccessRequest[]> {
 }
 
 async function writeRequests(requests: ServerAccessRequest[]): Promise<void> {
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    if (!userStoreSupabase) {
+      throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing for Supabase registration storage.");
+    }
+    const { error } = await userStoreSupabase.from("access_requests").upsert(
+      requests.map((request) => ({
+        id: request.id,
+        name: request.name,
+        email: request.email,
+        desired_username: request.desiredUsername,
+        level: request.level,
+        password_hash: request.passwordHash ?? null,
+        message: request.message ?? null,
+        status: request.status,
+        created_at: request.createdAt,
+      })),
+      { onConflict: "id" }
+    );
+    if (error) throw new Error(`Could not save access_requests: ${error.message}`);
+    return;
+  }
+
   const payload = JSON.stringify(requests, null, 2);
   try {
     await fs.mkdir(path.dirname(PRIMARY_REQUESTS_PATH), { recursive: true });
@@ -355,7 +399,7 @@ export async function createServerAccessRequest(input: {
     throw new UsernameTakenError();
   }
   const record: ServerAccessRequest = {
-    id: `req-${Date.now()}`,
+    id: `req-${randomBytes(12).toString("hex")}`,
     name: input.name.trim(),
     email: input.email.trim(),
     desiredUsername: normalizedUsername,
@@ -365,7 +409,26 @@ export async function createServerAccessRequest(input: {
     status: "pending",
     createdAt: new Date().toISOString(),
   };
-  await writeRequests([record, ...requests]);
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    if (!userStoreSupabase) {
+      throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing for Supabase registration storage.");
+    }
+    const { error } = await userStoreSupabase.from("access_requests").insert({
+      id: record.id,
+      name: record.name,
+      email: record.email,
+      desired_username: record.desiredUsername,
+      level: record.level,
+      password_hash: record.passwordHash,
+      message: record.message ?? null,
+      status: record.status,
+      created_at: record.createdAt,
+    });
+    if (error?.code === "23505") throw new UsernameTakenError();
+    if (error) throw new Error(`Could not create access request: ${error.message}`);
+  } else {
+    await writeRequests([record, ...requests]);
+  }
   return record;
 }
 

@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     level?: string;
     password?: string;
     message?: string;
+    debug?: boolean;
   };
   try {
     body = await request.json();
@@ -74,10 +75,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
     console.error("Unable to submit student access request:", error);
+    const detailsError = error as Error & {
+      code?: string;
+      details?: string;
+      hint?: string;
+    };
     return NextResponse.json(
       {
         error:
           "Registration is temporarily unavailable because the student database could not be reached. Please contact the administrator.",
+        ...(body.debug
+          ? {
+              diagnostic: {
+                name: detailsError?.name ?? "UnknownError",
+                message: detailsError?.message ?? String(error),
+                code: detailsError?.code,
+                details: detailsError?.details,
+                hint: detailsError?.hint,
+              },
+            }
+          : {}),
       },
       { status: 503 }
     );
